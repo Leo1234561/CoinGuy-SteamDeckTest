@@ -3,6 +3,8 @@
 import sys, os, re, json, struct, zlib, shutil, datetime
 from pathlib import Path
 TITLE = "Coin Guy"
+# Preserve undocumented bytes Steam stores after the binary KeyValues root.
+_SHORTCUTS_TRAILING = b""
 EXE_NAME = "Coin Guy - A Flarewake Story.exe"
 
 def cstr(data, pos):
@@ -53,6 +55,8 @@ def get(fields, name, default=None):
     return default
 
 def load_shortcuts(path):
+    global _SHORTCUTS_TRAILING
+    _SHORTCUTS_TRAILING = b""
     if not path.exists(): return []
     data = path.read_bytes()
     # Steam may create a zero-byte shortcuts.vdf before the first non-Steam game.
@@ -66,16 +70,14 @@ def load_shortcuts(path):
             f"Unsupported shortcuts.vdf root {name!r}; file left unchanged"
         )
     fields, end = parse_obj(data, pos)
-    trailing = data[end:]
-    if any(byte != 0 for byte in trailing):
-        raise ValueError(
-            "Unexpected non-zero data after shortcuts.vdf root; file left unchanged"
-        )
+    # Keep undocumented trailing bytes byte-for-byte. Some Steam builds may
+    # append private metadata after the KeyValues root.
+    _SHORTCUTS_TRAILING = data[end:]
     return fields
 
 def save_shortcuts(path, fields):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"\0" + encstr("shortcuts") + enc_fields(fields) + b"\x08")
+    path.write_bytes(b"\0" + encstr("shortcuts") + enc_fields(fields) + b"\x08" + _SHORTCUTS_TRAILING)
 
 def signed32(n):
     n &= 0xffffffff
