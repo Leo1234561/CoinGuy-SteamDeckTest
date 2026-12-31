@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Manage Coin Guy's non-Steam shortcut on SteamOS."""
+import sys, os, re, json, struct, zlib, shutil, datetime
+from pathlib import Path
+TITLE = "Coin Guy"
+EXE_NAME = "Coin Guy - A Flarewake Story.exe"
+
+def cstr(data, pos):
+    end = data.find(b"\0", pos)
+    if end < 0: raise ValueError("Broken shortcuts.vdf string")
+    return data[pos:end].decode("utf-8", "replace"), end + 1
+
+def parse_obj(data, pos):
+    fields = []
+    while True:
+        if pos >= len(data): raise ValueError("Unexpected end of shortcuts.vdf")
+        typ = data[pos]; pos += 1
+        if typ == 8: return fields, pos
+        key, pos = cstr(data, pos)
+        if typ == 0: val, pos = parse_obj(data, pos)
+        elif typ == 1: val, pos = cstr(data, pos)
+        elif typ == 2: val = struct.unpack_from("<i", data, pos)[0]; pos += 4
+        elif typ == 3: val = struct.unpack_from("<f", data, pos)[0]; pos += 4
+        elif typ in (4, 6): val = data[pos:pos+4]; pos += 4
+        elif typ == 5:
+            end = pos
+            while end + 1 < len(data) and data[end:end+2] != b"\0\0": end += 2
+            if end + 1 >= len(data): raise ValueError("Broken UTF-16 string in shortcuts.vdf")
+            val = data[pos:end].decode("utf-16le", "replace"); pos = end + 2
+        elif typ == 7: val = struct.unpack_from("<Q", data, pos)[0]; pos += 8
+        elif typ == 9: val = struct.unpack_from("<q", data, pos)[0]; pos += 8
+        else: raise ValueError(f"Unsupported shortcuts.vdf type: {typ}")
+        fields.append((key, typ, val))
+
+def encstr(s): return str(s).encode("utf-8") + b"\0"
+def enc_fields(fields):
+    out = bytearray()
+    for key, typ, val in fields:
+        out.append(typ); out.extend(encstr(key))
+        if typ == 0: out.extend(enc_fields(val)); out.append(8)
+        elif typ == 1: out.extend(encstr(val))
+        elif typ == 2: out.extend(struct.pack("<i", int(val)))
+        elif typ == 3: out.extend(struct.pack("<f", float(val)))
+        elif typ in (4, 6): out.extend(bytes(val))
+        elif typ == 5: out.extend(str(val).encode("utf-16le") + b"\0\0")
+        elif typ == 7: out.extend(struct.pack("<Q", int(val)))
+        elif typ == 9: out.extend(struct.pack("<q", int(val)))
+        else: raise ValueError(f"Unsupported VDF field type: {typ}")
+    return bytes(out)
+def get(fields, name, default=None):
+    for k, _, v in fields:
+        if k == name: return v
+    return default
+
+def load_shortcuts(path):
+    if not path.exists(): return []
+    data = path.read_bytes()
+    if not data or data[0] != 0: raise ValueError("Unknown shortcuts.vdf format; no changes made")
+    name, pos = cstr(data, 1)
+    fields, end = parse_obj(data, pos)
+    if name != "shortcuts" or end != len(data): raise ValueError("Unexpected shortcuts.vdf structure; no changes made")
+    return fields
+
+def save_shortcuts(path, fields):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\0" + encstr("shortcuts") + enc_fields(fields) + b"\x08")
+
+def signed32(n):
+    n &= 0xffffffff
+    return n if n < 0x80000000 else n - 0x100000000
+
+def add_shortcut(cfg, game_dir):
+    exe = (game_dir / EXE_NAME).resolve()
+    if not exe.is_file(): raise FileNotFoundError(exe)
+    shortcuts_path = cfg / "shortcuts.vdf"
+    entries = load_shortcuts(shortcuts_path)
+    used, old_id, kept = set(), None, []
+    target = str(game_dir.resolve())
+    for key, typ, fields in entries:
+        if typ == 0:
+            appid = get(fields, "appid")
+            if isinstance(appid, int): used.add(appid & 0xffffffff)
+            start = str(get(fields, "StartDir", "")).strip('"')
+            if get(fields, "AppName") == TITLE and start == target and isinstance(appid, int):
+                old_id = appid & 0xffffffff
+                continue
+        kept.append((key, typ, fields))
+    appid = old_id or (zlib.crc32((str(exe) + TITLE).encode()) | 0x80000000)
+    while appid in used and old_id is None:
+        appid = zlib.crc32((str(exe) + TITLE + str(appid)).encode()) | 0x80000000
+    fields = [
+        ("appid", 2, signed32(appid)), ("AppName", 1, TITLE),
+        ("Exe", 1, f'"{exe}"'), ("StartDir", 1, f'"{game_dir.resolve()}"'),
+        ("icon", 1, ""), ("ShortcutPath", 1, ""), ("LaunchOptions", 1, ""),
+        ("IsHidden", 2, 0), ("AllowDesktopConfig", 2, 1), ("AllowOverlay", 2, 1),
+        ("OpenVR", 2, 0), ("Devkit", 2, 0), ("DevkitGameID", 1, ""),
+        ("DevkitOverrideAppID", 2, 0), ("LastPlayTime", 2, 0), ("FlatpakAppID", 1, ""),
+        ("tags", 0, []),
+    ]
+    next_key = max([int(k) + 1 for k, _, _ in kept if str(k).isdigit()] + [0])
+    kept.append((str(next_key), 0, fields))
+    save_shortcuts(shortcuts_path, kept)
+    return appid
+
+def find_block(text, name, start=0, limit=None):
+    if limit is None: limit = len(text)
+    for m in re.finditer(r'"' + re.escape(name) + r'"\s*\{', text[start:limit]):
+        a = start + m.end() - 1; depth = 0; quote = False; esc = False
+        for i in range(a, limit):
+            c = text[i]
+            if quote:
+                if esc: esc = False
+                elif c == "\\": esc = True
+                elif c == '"': quote = False
+            else:
+                if c == '"': quote = True
+                elif c == "{": depth += 1
+                elif c == "}":
+                    depth -= 1
+                    if depth == 0: return (start + m.start(), a, i)
+    return None
+
+def set_proton(config_path, appid, remove=False):
+    text = config_path.read_text(encoding="utf-8-sig", errors="replace") if config_path.exists() else ""
+    steam = find_block(text, "Steam")
+    if not steam:
+        if remove: return
+        raise ValueError("Steam section not found in config.vdf")
+    compat = find_block(text, "CompatToolMapping", steam[1] + 1, steam[2])
+    if not compat:
+        if remove: return
+        text = text[:steam[2]] + '\n                "CompatToolMapping"\n                {\n                }\n' + text[steam[2]:]
+        steam = find_block(text, "Steam"); compat = find_block(text, "CompatToolMapping", steam[1] + 1, steam[2])
+    app = find_block(text, str(appid), compat[1] + 1, compat[2])
+    if remove:
+        if app:
+            begin = text.rfind("\n", 0, app[0]) + 1
+            end = app[2] + 1
+            if end < len(text) and text[end] == "\n": end += 1
+            text = text[:begin] + text[end:]
+    else:
+        block = f'"{appid}"\n                {{\n                    "name" "proton_experimental"\n                    "config" ""\n                    "priority" "250"\n                }}'
+        if app: text = text[:app[0]] + block + text[app[2]+1:]
+        else: text = text[:compat[2]] + "\n                " + block + "\n            " + text[compat[2]:]
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text(text, encoding="utf-8")
+
+def remove_shortcut(cfg, game_dir, appid):
+    path = cfg / "shortcuts.vdf"
+    entries = load_shortcuts(path)
+    target = str(game_dir.resolve()); kept = []; removed = False
+    for key, typ, fields in entries:
+        if typ == 0:
+            aid = get(fields, "appid")
+            start = str(get(fields, "StartDir", "")).strip('"')
+            if isinstance(aid, int) and (aid & 0xffffffff) == appid and get(fields, "AppName") == TITLE and start == target:
+                removed = True; continue
+        kept.append((key, typ, fields))
+    if removed: save_shortcuts(path, kept)
+    return removed
+
+def backup(path):
+    if path.exists():
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(path, path.with_name(path.name + ".backup-coinguy-" + stamp))
+
+def main():
+    if len(sys.argv) not in (4, 5): raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> | remove <steam-user-config> <game-dir>")
+    mode, cfg, game_dir = sys.argv[1], Path(sys.argv[2]).expanduser().resolve(), Path(sys.argv[3]).expanduser().resolve()
+    manifest_path = game_dir.parent / ".coin-guy-install.json"
+    steam_root = cfg.parent.parent.parent
+    config = steam_root / "config" / "config.vdf"
+    if mode == "add":
+        appid = add_shortcut(cfg, game_dir)
+        backup(config); set_proton(config, appid, False)
+        manifest_path.write_text(json.dumps({"appid": appid, "game_dir": str(game_dir), "steam_user_config": str(cfg)}, indent=2) + "\n", encoding="utf-8")
+        print(f"APPID={appid}")
+    elif mode == "remove":
+        if not manifest_path.is_file(): raise ValueError("Install manifest not found")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8")); appid = int(manifest["appid"])
+        backup(cfg / "shortcuts.vdf"); backup(config)
+        remove_shortcut(cfg, game_dir, appid); set_proton(config, appid, True)
+        print(f"APPID_REMOVED={appid}")
+    else: raise SystemExit("mode must be add or remove")
+
+if __name__ == "__main__":
+    try: main()
+    except Exception as e:
+        print(f"ERROR: {e}", file=sys.stderr); raise SystemExit(1)
