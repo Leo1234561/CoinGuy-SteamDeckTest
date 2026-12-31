@@ -46,9 +46,10 @@ add_root() {
 add_root "$REQUESTED_ROOT"
 add_root "$HOME/Games/CoinGuy"
 add_root "$HOME/Games"
-add_root "$HOME"
+add_root "$HOME/Downloads"
+add_root "$HOME/Desktop"
+add_root "$HOME/Documents"
 add_root "/run/media/$USER"
-add_root "/run/media"
 add_root "/media/$USER"
 add_root "/mnt"
 
