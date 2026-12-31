@@ -128,6 +128,7 @@ jobs:
               vdf = (config_dir / "config.vdf").read_text(encoding="utf-8")
               assert shortcuts.count(b"AppName") == 1, "Shortcut did not get added exactly once"
               assert "proton_experimental" in vdf, "Proton Experimental mapping is missing"
+              assert b"gamescope -w 1280 -h 800 -W 1280 -H 800 -f -- %command%" in shortcuts, "Steam Deck 16:10 launch options are missing"
 
               # Preserve opaque non-zero metadata appended after the binary VDF root.
               private_tail = b"\\x7fSteamPrivateData\\x00"
