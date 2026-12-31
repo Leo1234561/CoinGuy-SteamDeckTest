@@ -14,8 +14,8 @@
 (
 tmp="$(mktemp -d)" &&
 trap 'rm -rf "$tmp"' EXIT &&
-curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip -o "$tmp/CoinGuy-SteamDeck-Installer.zip" &&
-curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
+curl -fL --retry 3 --retry-all-errors --connect-timeout 20 https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip -o "$tmp/CoinGuy-SteamDeck-Installer.zip" &&
+curl -fL --retry 3 --retry-all-errors --connect-timeout 20 https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
 (cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) &&
 unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" &&
 bash "$tmp/installer/Repair-CoinGuy-Steam.sh"
