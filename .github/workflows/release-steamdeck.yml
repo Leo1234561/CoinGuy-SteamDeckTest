@@ -82,15 +82,15 @@ jobs:
               artwork.mkdir()
               (game / "Coin Guy - A Flarewake Story.exe").write_bytes(b"test exe")
               (config_dir / "config.vdf").write_text(
-                  """\"InstallConfigStore\"
+                  """ "InstallConfigStore"
           {
-            \"Software\"
+            "Software"
             {
-              \"Valve\"
+              "Valve"
               {
-                \"Steam\"
+                "Steam"
                 {
-                  \"Language\" \"english\"
+                  "Language" "english"
                 }
               }
             }
