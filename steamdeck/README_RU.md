@@ -18,11 +18,11 @@ curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/dow
 curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
 (cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) &&
 unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" &&
-bash "$tmp/installer/Repair-CoinGuy-Steam.sh" "$HOME/Games/CoinGuy"
+bash "$tmp/installer/Repair-CoinGuy-Steam.sh"
 )
 ```
 
-Она скачивает только ZIP установщика с правильным именем файла, проверяет SHA-256 и запускает Repair. При выборе показываются имена Steam-аккаунтов (PersonaName и AccountName) из `loginusers.vdf`, а не только номера.
+Она скачивает только ZIP установщика с правильным именем файла, проверяет SHA-256 и запускает Repair без жёстко заданного пути. Игра автоматически ищется в домашней папке и на подключённых накопителях. При выборе показываются имена Steam-аккаунтов (PersonaName и AccountName) из `loginusers.vdf`, а не только номера.
 ## Что делает установщик
 
 - Скачивает оригинальный ZIP игры и проверяет SHA-256 и ZIP CRC.
