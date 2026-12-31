@@ -107,7 +107,7 @@ def add_shortcut(cfg, game_dir):
         ("Exe", 1, f'"{exe}"'), ("StartDir", 1, f'"{game_dir.resolve()}"'),
         ("icon", 1, ""), ("ShortcutPath", 1, ""),
         # Steam Deck native 16:10 panel: present the game a 1280x800 fullscreen surface.
-        ("LaunchOptions", 1, "gamescope -w 1280 -h 800 -W 1280 -H 800 -f -- %command%"),
+        ("LaunchOptions", 1, ""),
         ("IsHidden", 2, 0), ("AllowDesktopConfig", 2, 1), ("AllowOverlay", 2, 1),
         ("OpenVR", 2, 0), ("Devkit", 2, 0), ("DevkitGameID", 1, ""),
         ("DevkitOverrideAppID", 2, 0), ("LastPlayTime", 2, 0), ("FlatpakAppID", 1, ""),
