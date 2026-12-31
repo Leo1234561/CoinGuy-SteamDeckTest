@@ -6,6 +6,8 @@ SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd -- "$(dirname -- "$SELF")" && pwd -P)"
 DEST="${COINGUY_INSTALL_DIR:-$HOME/Games/CoinGuy}"
 GAME_DIR="$DEST/CoinGuy-v1.0.0"
+EXE_NAME="Coin Guy - A Flarewake Story.exe"
+EXISTING_EXE=""
 RELEASE_URL="https://github.com/DarkmasEvgen/CoinGuy/releases/download/1.0.0/CoinGuy-v1.0.0.zip"
 EXPECTED_SHA256="139f3bbd963871d1424396fa2d5cf0f1226c7eeefbf299170df6bf105824cb72"
 
@@ -41,11 +43,22 @@ say "Coin Guy — личная установка из официального 
 read -r -p "Продолжить личную установку? [y/N]: " consent
 [[ "$consent" =~ ^[YyДд]$ ]] || exit 0
 
-if [[ -e "$DEST" && ! -f "$DEST/.coinguy-install-marker" ]]; then
-  fail "Папка уже существует и не помечена как Coin Guy: $DEST"
+# Reuse a previous installation even when the marker file is missing.
+if [[ -d "$DEST" ]]; then
+  EXISTING_EXE="$(find "$DEST" -maxdepth 10 \
+    -type d \( -name .cache -o -name shadercache -o -name compatdata \) -prune -o \
+    -type f -iname "$EXE_NAME" -print -quit 2>/dev/null || true)"
+  if [[ -n "$EXISTING_EXE" ]]; then
+    GAME_DIR="$(dirname -- "$EXISTING_EXE")"
+    say "Найдена существующая игра: $EXISTING_EXE"
+    read -r -p "Использовать существующие файлы без повторного скачивания? [Y/n]: " reuse
+    [[ "$reuse" =~ ^[NnНн]$ ]] && exit 0
+  elif [[ -n "$(find "$DEST" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" && ! -f "$DEST/.coinguy-install-marker" ]]; then
+    fail "Папка уже существует и не содержит Coin Guy: $DEST. Выбери другую COINGUY_INSTALL_DIR; чужие файлы не затронуты."
+  fi
 fi
-if [[ -f "$DEST/.coinguy-install-marker" ]]; then
-  read -r -p "Coin Guy уже установлена. Обновить её файлы? [y/N]: " update
+if [[ -f "$DEST/.coinguy-install-marker" && -z "$EXISTING_EXE" ]]; then
+  read -r -p "Найдена старая отметка Coin Guy, но исполняемый файл отсутствует. Скачать игру заново? [y/N]: " update
   [[ "$update" =~ ^[YyДд]$ ]] || exit 0
 fi
 mkdir -p "$(dirname -- "$DEST")"
@@ -107,24 +120,30 @@ if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamw
   pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 && fail "Steam ещё работает. Изменения не внесены."
 fi
 
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/coin-guy-install.XXXXXX")"
-trap 'rm -rf -- "$WORK"' EXIT
-say "[1/4] Скачиваю архив из официального релиза…"
-curl -fL --retry 3 --connect-timeout 20 "$RELEASE_URL" -o "$WORK/CoinGuy.zip"
-say "[2/4] Проверяю SHA-256 и целостность ZIP…"
-actual="$(sha256sum "$WORK/CoinGuy.zip" | awk '{print $1}')"
-[[ "$actual" == "$EXPECTED_SHA256" ]] || fail "SHA-256 не совпадает. Архив не установлен."
-unzip -tq "$WORK/CoinGuy.zip" >/dev/null || fail "ZIP/CRC-проверка не пройдена."
-mkdir "$WORK/unpacked"
-unzip -q "$WORK/CoinGuy.zip" -d "$WORK/unpacked"
-EXE_SOURCE="$(find "$WORK/unpacked" -type f -name 'Coin Guy - A Flarewake Story.exe' -print -quit)"
-[[ -n "$EXE_SOURCE" ]] || fail "В архиве не найдена ожидаемая Windows-сборка."
-GAME_SOURCE="$(dirname -- "$EXE_SOURCE")"
+if [[ -z "$EXISTING_EXE" ]]; then
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/coin-guy-install.XXXXXX")"
+  trap 'rm -rf -- "$WORK"' EXIT
+  say "[1/4] Скачиваю архив из официального релиза…"
+  curl -fL --retry 3 --connect-timeout 20 "$RELEASE_URL" -o "$WORK/CoinGuy.zip"
+  say "[2/4] Проверяю SHA-256 и целостность ZIP…"
+  actual="$(sha256sum "$WORK/CoinGuy.zip" | awk '{print $1}')"
+  [[ "$actual" == "$EXPECTED_SHA256" ]] || fail "SHA-256 не совпадает. Архив не установлен."
+  unzip -tq "$WORK/CoinGuy.zip" >/dev/null || fail "ZIP/CRC-проверка не пройдена."
+  mkdir "$WORK/unpacked"
+  unzip -q "$WORK/CoinGuy.zip" -d "$WORK/unpacked"
+  EXE_SOURCE="$(find "$WORK/unpacked" -type f -name "$EXE_NAME" -print -quit)"
+  [[ -n "$EXE_SOURCE" ]] || fail "В архиве не найдена ожидаемая Windows-сборка."
+  GAME_SOURCE="$(dirname -- "$EXE_SOURCE")"
 
-say "[3/4] Устанавливаю файлы и инструменты восстановления…"
-mkdir -p "$DEST/SteamTools"
-[[ ! -d "$GAME_DIR" ]] || rm -rf -- "$GAME_DIR"
-mv "$GAME_SOURCE" "$GAME_DIR"
+  say "[3/4] Устанавливаю файлы и инструменты восстановления…"
+  mkdir -p "$DEST/SteamTools"
+  [[ ! -d "$GAME_DIR" ]] || rm -rf -- "$GAME_DIR"
+  mv "$GAME_SOURCE" "$GAME_DIR"
+else
+  say "[1/4] Использую уже установленные файлы игры — повторное скачивание не требуется."
+  say "Найденная папка игры: $GAME_DIR"
+  mkdir -p "$DEST/SteamTools"
+fi
 cp "$SCRIPT_DIR/steam_helper.py" "$DEST/SteamTools/steam_helper.py"
 rm -rf -- "$DEST/SteamArtwork"
 cp -a "$SCRIPT_DIR/artwork" "$DEST/SteamArtwork"
