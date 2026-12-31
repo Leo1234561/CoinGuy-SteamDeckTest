@@ -105,12 +105,12 @@ jobs:
               subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
               vdf = (config_dir / "config.vdf").read_text(encoding="utf-8")
-              assert shortcuts.count(b"Coin Guy") == 1, "Shortcut did not get added exactly once"
+              assert shortcuts.count(b"AppName") == 1, "Shortcut did not get added exactly once"
               assert "proton_experimental" in vdf, "Proton Experimental mapping is missing"
 
               subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
-              assert shortcuts.count(b"Coin Guy") == 1, "A second run created a duplicate shortcut"
+              assert shortcuts.count(b"AppName") == 1, "A second run created a duplicate shortcut"
 
               subprocess.run(command + ["remove", str(cfg), str(game), str(root)], check=True)
               assert b"Coin Guy" not in (cfg / "shortcuts.vdf").read_bytes(), "Shortcut was not removed"
