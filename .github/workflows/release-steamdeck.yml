@@ -145,11 +145,11 @@ jobs:
           from pathlib import Path
 
           repair = Path("steamdeck/Repair-CoinGuy-Steam.sh").resolve()
-          for layout in ("nested", "direct"):
+          for layout in ("nested", "direct", "auto-discovery"):
               with tempfile.TemporaryDirectory(prefix=f"coinguy-repair-{layout}-") as temp:
                   temp = Path(temp)
                   home = temp / "home"
-                  install_root = home / "Games" / "CoinGuy"
+                  install_root = (home / "Downloads" / "CustomGames" / "CoinGuy") if layout == "auto-discovery" else (home / "Games" / "CoinGuy")
                   steam_root = temp / "Steam"
                   cfg = steam_root / "userdata" / "76561198000000000" / "config"
                   (steam_root / "config").mkdir(parents=True)
@@ -184,13 +184,13 @@ jobs:
                   )
                   (cfg / "shortcuts.vdf").write_bytes(b"")
                   install_root.mkdir(parents=True)
-                  game_dir = install_root / "CoinGuy-v1.0.0" if layout == "nested" else install_root
+                  game_dir = install_root / "CoinGuy-v1.0.0" if layout in ("nested", "auto-discovery") else install_root
                   game_dir.mkdir(parents=True, exist_ok=True)
                   (game_dir / "Coin Guy - A Flarewake Story.exe").write_bytes(b"test exe")
                   env = dict(os.environ, HOME=str(home), COINGUY_STEAM_ROOT=str(steam_root))
                   master, slave = pty.openpty()
                   process = subprocess.Popen(
-                      ["bash", str(repair), str(install_root)],
+                      (["bash", str(repair)] if layout == "auto-discovery" else ["bash", str(repair), str(install_root)]),
                       stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True
                   )
                   os.close(slave)
