@@ -164,26 +164,96 @@ def backup(path):
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         shutil.copy2(path, path.with_name(path.name + ".backup-coinguy-" + stamp))
 
+
+def install_artwork(cfg, appid, artwork_dir):
+    """Install per-game Steam grid artwork; preserve any pre-existing files."""
+    if not artwork_dir or not artwork_dir.is_dir():
+        return [], []
+    grid = cfg / "grid"
+    grid.mkdir(parents=True, exist_ok=True)
+    mapping = {
+        f"{appid}p.png": "coin_guy_capsule.png",
+        f"{appid}.png": "coin_guy_wide.png",
+        f"{appid}_hero.png": "coin_guy_hero.png",
+        f"{appid}_header.png": "coin_guy_header.png",
+        f"{appid}_bigpicture.png": "coin_guy_bigpicture.png",
+        f"{appid}_icon.png": "coin_guy_icon.png",
+        f"{appid}_logo.png": "coin_guy_logo.png",
+    }
+    installed, backups = [], []
+    for target_name, source_name in mapping.items():
+        source = artwork_dir / source_name
+        if not source.is_file():
+            continue
+        target = grid / target_name
+        backup_path = grid / (target_name + ".backup-coinguy")
+        if target.exists() and not backup_path.exists():
+            shutil.copy2(target, backup_path)
+            backups.append(str(backup_path))
+        elif backup_path.exists():
+            backups.append(str(backup_path))
+        shutil.copy2(source, target)
+        installed.append(str(target))
+    return installed, backups
+
+
+def remove_artwork(manifest):
+    for filename in manifest.get("art_files", []):
+        path = Path(filename)
+        if path.is_file():
+            path.unlink()
+    for backup_name in manifest.get("art_backups", []):
+        backup_path = Path(backup_name)
+        suffix = ".backup-coinguy"
+        if backup_path.is_file() and backup_path.name.endswith(suffix):
+            original = backup_path.with_name(backup_path.name[:-len(suffix)])
+            shutil.copy2(backup_path, original)
+            backup_path.unlink()
+
 def main():
-    if len(sys.argv) not in (4, 5): raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> | remove <steam-user-config> <game-dir>")
-    mode, cfg, game_dir = sys.argv[1], Path(sys.argv[2]).expanduser().resolve(), Path(sys.argv[3]).expanduser().resolve()
+    if len(sys.argv) not in (4, 5):
+        raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> [artwork-dir] | remove <steam-user-config> <game-dir>")
+    mode = sys.argv[1]
+    cfg = Path(sys.argv[2]).expanduser().resolve()
+    game_dir = Path(sys.argv[3]).expanduser().resolve()
     manifest_path = game_dir.parent / ".coin-guy-install.json"
     steam_root = cfg.parent.parent.parent
     config = steam_root / "config" / "config.vdf"
+
     if mode == "add":
+        artwork_dir = Path(sys.argv[4]).expanduser().resolve() if len(sys.argv) == 5 else None
         appid = add_shortcut(cfg, game_dir)
-        backup(config); set_proton(config, appid, False)
-        manifest_path.write_text(json.dumps({"appid": appid, "game_dir": str(game_dir), "steam_user_config": str(cfg)}, indent=2) + "\n", encoding="utf-8")
+        backup(config)
+        set_proton(config, appid, False)
+        art_files, art_backups = install_artwork(cfg, appid, artwork_dir)
+        manifest_path.write_text(json.dumps({
+            "appid": appid,
+            "game_dir": str(game_dir),
+            "steam_user_config": str(cfg),
+            "art_files": art_files,
+            "art_backups": art_backups,
+        }, indent=2) + "\n", encoding="utf-8")
         print(f"APPID={appid}")
+        print(f"ARTWORK_FILES={len(art_files)}")
     elif mode == "remove":
-        if not manifest_path.is_file(): raise ValueError("Install manifest not found")
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8")); appid = int(manifest["appid"])
-        backup(cfg / "shortcuts.vdf"); backup(config)
-        remove_shortcut(cfg, game_dir, appid); set_proton(config, appid, True)
+        if not manifest_path.is_file():
+            raise ValueError("Install manifest not found")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        appid = int(manifest["appid"])
+        backup(cfg / "shortcuts.vdf")
+        backup(config)
+        remove_shortcut(cfg, game_dir, appid)
+        set_proton(config, appid, True)
+        remove_artwork(manifest)
         print(f"APPID_REMOVED={appid}")
-    else: raise SystemExit("mode must be add or remove")
+        print(f"ARTWORK_REMOVED={len(manifest.get('art_files', []))}")
+    else:
+        raise SystemExit("mode must be add or remove")
+
 
 if __name__ == "__main__":
-    try: main()
+    try:
+        main()
     except Exception as e:
-        print(f"ERROR: {e}", file=sys.stderr); raise SystemExit(1)
+        print(f"ERROR: {e}", file=sys.stderr)
+        raise SystemExit(1)
