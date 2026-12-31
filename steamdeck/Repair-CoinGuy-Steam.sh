@@ -6,6 +6,7 @@ SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd -- "$(dirname -- "$SELF")" && pwd -P)"
 INSTALL_ROOT="${1:-${COINGUY_INSTALL_DIR:-$HOME/Games/CoinGuy}}"
 GAME_DIR="$INSTALL_ROOT/CoinGuy-v1.0.0"
+EXE_NAME="Coin Guy - A Flarewake Story.exe"
 say(){ printf '\n%s\n' "$*"; }
 fail(){ printf '\nОШИБКА: %s\n' "$*" >&2; exit 1; }
 need(){ command -v "$1" >/dev/null 2>&1 || fail "Не найдена команда: $1"; }
@@ -15,8 +16,22 @@ if [[ ! -t 0 ]]; then
   exec konsole --hold -e bash "$SELF" "$INSTALL_ROOT"
 fi
 for c in python3 pgrep find readlink; do need "$c"; done
-[[ -f "$INSTALL_ROOT/.coinguy-install-marker" ]] || fail "Не найдена отметка установки: $INSTALL_ROOT. Укажи каталог существующей установки Coin Guy."
-[[ -f "$GAME_DIR/Coin Guy - A Flarewake Story.exe" ]] || fail "Файлы игры не найдены: $GAME_DIR"
+[[ -d "$INSTALL_ROOT" ]] || fail "Каталог установки не найден: $INSTALL_ROOT"
+
+# Accept both the current layout and older installs without our marker file.
+if [[ -f "$INSTALL_ROOT/CoinGuy-v1.0.0/$EXE_NAME" ]]; then
+  GAME_DIR="$INSTALL_ROOT/CoinGuy-v1.0.0"
+elif [[ -f "$INSTALL_ROOT/$EXE_NAME" ]]; then
+  GAME_DIR="$INSTALL_ROOT"
+else
+  FOUND_EXE="$(find "$INSTALL_ROOT" -mindepth 2 -maxdepth 6 -type f -name "$EXE_NAME" -print -quit 2>/dev/null || true)"
+  [[ -n "$FOUND_EXE" ]] || fail "В $INSTALL_ROOT не найден файл '$EXE_NAME'. Проверь папку, где находится игра."
+  GAME_DIR="$(dirname -- "$FOUND_EXE")"
+fi
+say "Найдены файлы игры: $GAME_DIR"
+if [[ ! -f "$INSTALL_ROOT/.coinguy-install-marker" ]]; then
+  say "Старая установка без служебного маркера обнаружена — восстановлю его после регистрации."
+fi
 
 # When run from the downloaded installer ZIP, use its current helper and artwork.
 if [[ -f "$SCRIPT_DIR/steam_helper.py" && -d "$SCRIPT_DIR/artwork" ]]; then
@@ -81,7 +96,8 @@ if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamw
 fi
 
 say "Восстанавливаю ярлык Coin Guy в Steam…"
-python3 "$HELPER" add "$USER_CONFIG" "$GAME_DIR" "$ARTWORK" "$STEAM_ROOT" || fail "Steam отклонил регистрацию. Ошибка выше сообщает точную причину; исходные shortcuts.vdf/config.vdf сохранены."
+COINGUY_MANIFEST_ROOT="$INSTALL_ROOT" python3 "$HELPER" add "$USER_CONFIG" "$GAME_DIR" "$ARTWORK" "$STEAM_ROOT" || fail "Steam отклонил регистрацию. Ошибка выше сообщает точную причину; исходные shortcuts.vdf/config.vdf сохранены."
+printf 'Coin Guy SteamOS install marker\\n' > "$INSTALL_ROOT/.coinguy-install-marker"
 if ((BUNDLE_MODE == 1)); then
   mkdir -p "$INSTALL_ROOT/SteamTools"
   cp "$HELPER" "$INSTALL_ROOT/SteamTools/steam_helper.py"
@@ -92,6 +108,7 @@ if ((BUNDLE_MODE == 1)); then
   mv "$NEW_ART" "$INSTALL_ROOT/SteamArtwork"
   cp "$SCRIPT_DIR/Repair-CoinGuy-Steam.sh" "$INSTALL_ROOT/Repair-CoinGuy-Steam.sh"
   cp "$SCRIPT_DIR/Uninstall-CoinGuy.sh" "$INSTALL_ROOT/Uninstall-CoinGuy.sh"
+  [[ ! -f "$SCRIPT_DIR/README_RU.md" ]] || cp "$SCRIPT_DIR/README_RU.md" "$INSTALL_ROOT/README-STEAMOS.txt"
   chmod +x "$INSTALL_ROOT/Repair-CoinGuy-Steam.sh" "$INSTALL_ROOT/Uninstall-CoinGuy.sh"
 fi
 say "Ярлык Coin Guy повторно добавлен. Перезапускаю Steam…"

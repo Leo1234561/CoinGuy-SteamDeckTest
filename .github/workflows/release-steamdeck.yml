@@ -115,17 +115,21 @@ jobs:
               command = [sys.executable, str(helper)]
               label = subprocess.check_output(command + ["profile-label", str(root), str(cfg)], text=True).strip()
               assert label == "Deck Player (@deckuser) — Steam ID 76561198000000000", label
-              subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
+              env = dict(__import__("os").environ, COINGUY_MANIFEST_ROOT=str(Path(temp) / "InstallRoot"))
+              env["COINGUY_MANIFEST_ROOT"] = str(Path(temp) / "InstallRoot")
+              subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True, env=env)
+              manifest = Path(env["COINGUY_MANIFEST_ROOT"]) / ".coin-guy-install.json"
+              assert manifest.is_file(), "Repair install manifest was not saved to install root"
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
               vdf = (config_dir / "config.vdf").read_text(encoding="utf-8")
               assert shortcuts.count(b"AppName") == 1, "Shortcut did not get added exactly once"
               assert "proton_experimental" in vdf, "Proton Experimental mapping is missing"
 
-              subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
+              subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True, env=env)
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
               assert shortcuts.count(b"AppName") == 1, "A second run created a duplicate shortcut"
 
-              subprocess.run(command + ["remove", str(cfg), str(game), str(root)], check=True)
+              subprocess.run(command + ["remove", str(cfg), str(game), str(root)], check=True, env=env)
               assert b"Coin Guy" not in (cfg / "shortcuts.vdf").read_bytes(), "Shortcut was not removed"
               assert "proton_experimental" not in (config_dir / "config.vdf").read_text(encoding="utf-8"), "Proton mapping was not removed"
           print("Steam helper integration test passed.")

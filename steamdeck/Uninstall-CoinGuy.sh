@@ -3,7 +3,16 @@
 set -Eeuo pipefail
 SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
 ROOT="$(cd -- "$(dirname -- "$SELF")" && pwd -P)"
-GAME_DIR="$ROOT/CoinGuy-v1.0.0"
+MANIFEST="$ROOT/.coin-guy-install.json"
+GAME_DIR="$(python3 - "$MANIFEST" <<'PY'
+import json,sys
+try:
+    print(json.load(open(sys.argv[1], encoding="utf-8")).get("game_dir", ""))
+except Exception:
+    print("")
+PY
+)"
+[[ -n "$GAME_DIR" ]] || GAME_DIR="$ROOT/CoinGuy-v1.0.0"
 HELPER="$ROOT/SteamTools/steam_helper.py"
 MARKER="$ROOT/.coinguy-install-marker"
 
@@ -33,7 +42,6 @@ for candidate in "${COINGUY_STEAM_ROOT:-}" "$HOME/.local/share/Steam" "$HOME/.st
   if (("${#found_profiles[@]}" > 0)); then STEAM_ROOT="$resolved"; break; fi
 done
 [[ -n "$STEAM_ROOT" ]] || fail "Steam не найден; файлы игры не удалены."
-MANIFEST="$ROOT/.coin-guy-install.json"
 USER_CONFIG="$(python3 - "$MANIFEST" <<'PY'
 import json,sys
 try: print(json.load(open(sys.argv[1], encoding='utf-8')).get('steam_user_config',''))
@@ -70,7 +78,7 @@ if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamw
   pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 && fail "Steam ещё работает; файлы не удалены."
 fi
 say "Удаляю Coin Guy из библиотеки Steam и снимаю её Proton mapping…"
-python3 "$HELPER" remove "$USER_CONFIG" "$GAME_DIR" "$STEAM_ROOT" || fail "Не удалось безопасно удалить запись Steam; игровые файлы оставлены."
+COINGUY_MANIFEST_ROOT="$ROOT" python3 "$HELPER" remove "$USER_CONFIG" "$GAME_DIR" "$STEAM_ROOT" || fail "Не удалось безопасно удалить запись Steam; игровые файлы оставлены."
 say "Удаляю установленные файлы Coin Guy…"
 rm -rf -- "$GAME_DIR" "$ROOT/SteamTools" "$ROOT/SteamArtwork" "$ROOT/Uninstall-CoinGuy.sh" "$ROOT/Repair-CoinGuy-Steam.sh" "$ROOT/.coin-guy-install.json" "$ROOT/.coinguy-install-marker" "$ROOT/README-STEAMOS.txt"
 rmdir -- "$ROOT" 2>/dev/null || true

@@ -257,7 +257,9 @@ def main():
         raise SystemExit("mode must be add or remove")
     cfg = Path(sys.argv[2]).expanduser().resolve()
     game_dir = Path(sys.argv[3]).expanduser().resolve()
-    manifest_path = game_dir.parent / ".coin-guy-install.json"
+    manifest_root = os.environ.get("COINGUY_MANIFEST_ROOT", "").strip()
+    manifest_path = (Path(manifest_root).expanduser().resolve() / ".coin-guy-install.json"
+                     if manifest_root else game_dir.parent / ".coin-guy-install.json")
     if mode == "add" and len(sys.argv) == 6:
         steam_root = Path(sys.argv[5]).expanduser().resolve()
     elif mode == "remove" and len(sys.argv) == 5:
