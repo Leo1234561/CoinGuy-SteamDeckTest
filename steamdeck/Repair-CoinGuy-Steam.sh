@@ -67,13 +67,36 @@ for root in "${SEARCH_ROOTS[@]}"; do
 done
 
 if (("${#FOUND_EXES[@]}" == 0)); then
-  say "Не удалось автоматически найти файл игры:"
+  say "Не удалось найти готовые файлы игры:"
   say "  $EXE_NAME"
   say "Проверены домашняя папка, Games, подключённые SD-карты (/run/media, /media) и /mnt."
   if [[ -n "$REQUESTED_ROOT" ]]; then
     say "Переданный путь: $REQUESTED_ROOT"
   fi
-  fail "Файлы игры отсутствуют в найденных местах. Сначала установи игру или укажи каталог вручную: bash Repair-CoinGuy-Steam.sh \"/путь/к/папке/игры\""
+
+  # A repair bundle is also a complete installer. If the game was never
+  # downloaded (or an earlier download was interrupted), continue with a
+  # normal installation instead of leaving the user at a dead end.
+  if ((BUNDLE_MODE == 1)) && [[ -f "$SCRIPT_DIR/Install-CoinGuy-SteamOS.sh" ]]; then
+    INSTALL_TARGET="${COINGUY_INSTALL_DIR:-$HOME/Games/CoinGuy}"
+    if [[ -d "$INSTALL_TARGET" ]] && [[ -n "$(find "$INSTALL_TARGET" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true)" ]]; then
+      base="$HOME/Games/CoinGuy-SteamOS"
+      INSTALL_TARGET="$base"
+      suffix=2
+      while [[ -e "$INSTALL_TARGET" ]] && [[ -n "$(find "$INSTALL_TARGET" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null || true)" ]]; do
+        INSTALL_TARGET="$base-$suffix"
+        ((suffix+=1))
+      done
+      say "Папка по умолчанию уже содержит другие файлы. Чтобы ничего не перезаписать, выбрана новая папка:"
+    fi
+    say "Запускаю полную установку игры."
+    say "Игровой архив будет скачан с официального релиза автора (около 435 МБ)."
+    say "Папка установки: $INSTALL_TARGET"
+    COINGUY_INSTALL_DIR="$INSTALL_TARGET" bash "$SCRIPT_DIR/Install-CoinGuy-SteamOS.sh"
+    exit $?
+  fi
+
+  fail "Готовые файлы игры не найдены, а полный установщик рядом отсутствует. Запусти Install-CoinGuy-SteamOS.sh из ZIP установщика."
 fi
 
 if (("${#FOUND_EXES[@]}" == 1)); then
