@@ -56,6 +56,56 @@ jobs:
           bash -n steamdeck/Install-CoinGuy-SteamOS.sh
           bash -n steamdeck/Uninstall-CoinGuy.sh
           bash -n steamdeck/Repair-CoinGuy-Steam.sh
+          python -m py_compile steamdeck/steam_helper.py steamdeck/prepare_artwork.py
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path
+
+          repo = Path.cwd()
+          helper = repo / "steamdeck" / "steam_helper.py"
+          required = [
+              "coin_guy_capsule.png", "coin_guy_wide.png", "coin_guy_hero.png",
+              "coin_guy_header.png", "coin_guy_bigpicture.png",
+              "coin_guy_icon.png", "coin_guy_logo.png",
+          ]
+          with tempfile.TemporaryDirectory(prefix="coinguy-steam-test-") as temp:
+              root = Path(temp) / "Steam"
+              cfg = root / "userdata" / "76561198000000000" / "config"
+              config_dir = root / "config"
+              game = Path(temp) / "CoinGuy-v1.0.0"
+              artwork = Path(temp) / "artwork"
+              cfg.mkdir(parents=True)
+              config_dir.mkdir(parents=True)
+              game.mkdir()
+              artwork.mkdir()
+              (game / "Coin Guy - A Flarewake Story.exe").write_bytes(b"test exe")
+              (config_dir / "config.vdf").write_text(
+                  '"InstallConfigStore"\\n{\\n  "Software"\\n  {\\n    "Valve"\\n'
+                  '    {\\n      "Steam"\\n      {\\n        "Language" "english"\\n'
+                  '      }\\n    }\\n  }\\n}\\n', encoding="utf-8"
+              )
+              (cfg / "shortcuts.vdf").write_bytes(b"")
+              for name in required:
+                  (artwork / name).write_bytes(b"test image")
+
+              command = [sys.executable, str(helper)]
+              subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
+              shortcuts = (cfg / "shortcuts.vdf").read_bytes()
+              vdf = (config_dir / "config.vdf").read_text(encoding="utf-8")
+              assert shortcuts.count(b"Coin Guy") == 1, "Shortcut did not get added exactly once"
+              assert "proton_experimental" in vdf, "Proton Experimental mapping is missing"
+
+              subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
+              shortcuts = (cfg / "shortcuts.vdf").read_bytes()
+              assert shortcuts.count(b"Coin Guy") == 1, "A second run created a duplicate shortcut"
+
+              subprocess.run(command + ["remove", str(cfg), str(game), str(root)], check=True)
+              assert b"Coin Guy" not in (cfg / "shortcuts.vdf").read_bytes(), "Shortcut was not removed"
+              assert "proton_experimental" not in (config_dir / "config.vdf").read_text(encoding="utf-8"), "Proton mapping was not removed"
+          print("Steam helper integration test passed.")
+          PY
           python - <<'PY'
           from pathlib import Path
           from PIL import Image
