@@ -19,6 +19,8 @@ concurrency:
 jobs:
   artwork-and-release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out main
         uses: actions/checkout@v4
@@ -35,8 +37,6 @@ jobs:
 
       - name: Commit generated artwork to main
         shell: bash
-        env:
-          GH_TOKEN: \${{ github.token }}
         run: |
           set -Eeuo pipefail
           git config user.name "github-actions[bot]"
@@ -99,9 +99,17 @@ jobs:
             unzip -tq CoinGuy-SteamDeck-Installer.zip
           )
 
+      - name: Verify GitHub release API access
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          gh auth status --hostname github.com
+          gh api "repos/$GITHUB_REPOSITORY" --jq .full_name
+
       - name: Create or refresh GitHub Release automatically
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -109,18 +117,8 @@ jobs:
           PUBLISH_SHA="$(git rev-parse HEAD)"
           RELEASE_DIR="$RUNNER_TEMP/release"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" \
-              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip" \
-              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip.sha256" \
-              --clobber
-            gh release edit "$TAG_NAME" \
-              --title "Coin Guy — Steam Deck Edition 1.0.0" \
-              --notes "Unofficial Steam Deck / SteamOS installer. Includes separately cropped Steam library artwork, transparent logo, one-command installation files, and SHA-256 checksum. Game files are downloaded from the original author's release."
+            gh release upload "$TAG_NAME"               "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip"               "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip.sha256"               --clobber
+            gh release edit "$TAG_NAME"               --title "Coin Guy — Steam Deck Edition 1.0.0"               --notes "Unofficial Steam Deck / SteamOS installer. Includes separately cropped Steam library artwork, transparent logo, one-command installation files, and SHA-256 checksum. Game files are downloaded from the original author's release."
           else
-            gh release create "$TAG_NAME" \
-              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip" \
-              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip.sha256" \
-              --title "Coin Guy — Steam Deck Edition 1.0.0" \
-              --notes "Unofficial Steam Deck / SteamOS installer. Includes separately cropped Steam library artwork, transparent logo, one-command installation files, and SHA-256 checksum. Game files are downloaded from the original author's release." \
-              --target "$PUBLISH_SHA"
+            gh release create "$TAG_NAME"               "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip"               "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip.sha256"               --title "Coin Guy — Steam Deck Edition 1.0.0"               --notes "Unofficial Steam Deck / SteamOS installer. Includes separately cropped Steam library artwork, transparent logo, one-command installation files, and SHA-256 checksum. Game files are downloaded from the original author's release."               --target "$PUBLISH_SHA"
           fi
