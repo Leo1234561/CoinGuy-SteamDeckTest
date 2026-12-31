@@ -2,12 +2,22 @@
 
 Неофициальный персональный форк с установщиком для Steam Deck / SteamOS. Игровые файлы скачиваются из [официального релиза автора](https://github.com/DarkmasEvgen/CoinGuy/releases/latest); оригинальный репозиторий не изменяется.
 
-## Установка одной командой
+## Скачать готовый установщик
 
-Переключись в **Desktop Mode**, открой Konsole и вставь команду. Она скачает полный ZIP форка (включая artwork и вспомогательные файлы), распакует во временную папку и запустит установщик:
+Открой [GitHub Releases](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest) и скачай **CoinGuy-SteamDeck-Installer.zip**. Внутри — установщик, вспомогательный скрипт, деинсталлятор и полный комплект artwork. Рядом опубликован файл SHA-256 для проверки архива.
+
+После распаковки открой Konsole в распакованной папке и выполни:
 
 ```bash
-tmp="$(mktemp -d)" && curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/archive/refs/heads/steamdeck-installer.zip -o "$tmp/fork.zip" && unzip -q "$tmp/fork.zip" -d "$tmp" && cd "$tmp/CoinGuy-SteamDeckTest-steamdeck-installer/steamdeck" && bash Install-CoinGuy-SteamOS.sh
+bash Install-CoinGuy-SteamOS.sh
+```
+
+## Установка одной командой
+
+Переключись в **Desktop Mode**, открой Konsole и вставь команду. Она скачает ZIP основной ветки форка (включая artwork и вспомогательные файлы), распакует во временную папку и запустит установщик:
+
+```bash
+tmp="$(mktemp -d)" && curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/archive/refs/heads/main.zip -o "$tmp/fork.zip" && unzip -q "$tmp/fork.zip" -d "$tmp" && cd "$tmp/CoinGuy-SteamDeckTest-main/steamdeck" && bash Install-CoinGuy-SteamOS.sh
 ```
 
 ## Что делает установщик
@@ -49,7 +59,6 @@ bash "$HOME/Games/CoinGuy/Uninstall-CoinGuy.sh"
 ## Ссылки
 
 - [Репозиторий форка](https://github.com/Leo1234561/CoinGuy-SteamDeckTest)
-- [Ветка Steam Deck Installer](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/tree/steamdeck-installer)
-- [Файлы установщика](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/tree/steamdeck-installer/steamdeck)
+- [Файлы установщика](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/tree/main/steamdeck)
+- [GitHub Releases](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases)
 - [Официальный релиз игры](https://github.com/DarkmasEvgen/CoinGuy/releases/latest)
-- [Pull Request #1](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/pull/1)
