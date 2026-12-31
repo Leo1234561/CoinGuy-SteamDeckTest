@@ -57,6 +57,7 @@ else
   USER_CONFIG="${PROFILES[$((pick-1))]}"
 fi
 say "Выбран аккаунт: $(python3 "$HELPER" profile-label "$STEAM_ROOT" "$USER_CONFIG")"
+fi
 if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamwebhelper >/dev/null 2>&1; then
   read -r -p "Steam запущен. Закрыть штатно? [Y/n]: " close
   [[ "$close" =~ ^[NnНн]$ ]] && fail "Закрой Steam и повтори удаление."
