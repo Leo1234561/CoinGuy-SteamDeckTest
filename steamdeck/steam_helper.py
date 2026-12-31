@@ -248,7 +248,7 @@ def profile_label(steam_root, cfg):
                     continue
                 section = text[user[1]:user[2] + 1]
                 def value(name):
-                    match = re.search(r'"' + re.escape(name) + r'"\\s*"([^"]*)"', section)
+                    match = re.search(r'"' + re.escape(name) + r'"\s*"([^"]*)"', section)
                     return match.group(1) if match else ""
                 persona = value("PersonaName")
                 account = value("AccountName")
