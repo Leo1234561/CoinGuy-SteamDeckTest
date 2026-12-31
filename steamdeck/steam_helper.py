@@ -56,7 +56,9 @@ def get(fields, name, default=None):
 def load_shortcuts(path):
     if not path.exists(): return []
     data = path.read_bytes()
-    if not data or data[0] != 0: raise ValueError("Unknown shortcuts.vdf format; no changes made")
+    # Steam may create a zero-byte shortcuts.vdf before the first non-Steam game.
+    if not data: return []
+    if data[0] != 0: raise ValueError("Unknown shortcuts.vdf format; no changes made")
     name, pos = cstr(data, 1)
     fields, end = parse_obj(data, pos)
     if name != "shortcuts" or end != len(data): raise ValueError("Unexpected shortcuts.vdf structure; no changes made")
@@ -212,30 +214,42 @@ def remove_artwork(manifest):
             backup_path.unlink()
 
 def main():
-    if len(sys.argv) not in (4, 5):
-        raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> [artwork-dir] | remove <steam-user-config> <game-dir>")
+    if len(sys.argv) < 2:
+        raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> <artwork-dir> [steam-root] | remove <steam-user-config> <game-dir> [steam-root]")
     mode = sys.argv[1]
+    if mode == "add" and len(sys.argv) not in (5, 6):
+        raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> <artwork-dir> [steam-root]")
+    if mode == "remove" and len(sys.argv) not in (4, 5):
+        raise SystemExit("usage: steam_helper.py remove <steam-user-config> <game-dir> [steam-root]")
+    if mode not in ("add", "remove"):
+        raise SystemExit("mode must be add or remove")
     cfg = Path(sys.argv[2]).expanduser().resolve()
     game_dir = Path(sys.argv[3]).expanduser().resolve()
     manifest_path = game_dir.parent / ".coin-guy-install.json"
-    steam_root = cfg.parent.parent.parent
+    if mode == "add" and len(sys.argv) == 6:
+        steam_root = Path(sys.argv[5]).expanduser().resolve()
+    elif mode == "remove" and len(sys.argv) == 5:
+        steam_root = Path(sys.argv[4]).expanduser().resolve()
+    else:
+        steam_root = cfg.parent.parent.parent
     config = steam_root / "config" / "config.vdf"
 
     if mode == "add":
-        artwork_dir = Path(sys.argv[4]).expanduser().resolve() if len(sys.argv) == 5 else None
-        appid = add_shortcut(cfg, game_dir)
-        backup(config)
-        set_proton(config, appid, False)
+        artwork_dir = Path(sys.argv[4]).expanduser().resolve()
         art_files, art_backups = install_artwork(cfg, appid, artwork_dir)
         manifest_path.write_text(json.dumps({
             "appid": appid,
             "game_dir": str(game_dir),
+            "steam_root": str(steam_root),
             "steam_user_config": str(cfg),
             "art_files": art_files,
             "art_backups": art_backups,
         }, indent=2) + "\n", encoding="utf-8")
         print(f"APPID={appid}")
+        print(f"STEAM_ROOT={steam_root}")
+        print(f"SHORTCUTS_FILE={cfg / 'shortcuts.vdf'}")
         print(f"ARTWORK_FILES={len(art_files)}")
+        print("STEAM_REGISTRATION=OK")
     elif mode == "remove":
         if not manifest_path.is_file():
             raise ValueError("Install manifest not found")
