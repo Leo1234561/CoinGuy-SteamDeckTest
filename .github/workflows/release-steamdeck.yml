@@ -1,80 +1,126 @@
-name: Publish Steam Deck installer
+name: Build and publish Steam Deck installer
 
 on:
   push:
-    tags:
-      - "steamdeck-v*"
+    branches: [main]
+    paths:
+      - "steamdeck/**"
+      - ".github/workflows/release-steamdeck.yml"
+      - "STEAM-DECK-EDITION.md"
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: "Release tag to create (for example steamdeck-v1.0.0)"
-        required: true
-        default: "steamdeck-v1.0.0"
-        type: string
 
 permissions:
   contents: write
 
+concurrency:
+  group: steamdeck-release
+  cancel-in-progress: false
+
 jobs:
-  package-and-release:
+  artwork-and-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out tagged or selected source
+      - name: Check out main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
-      - name: Validate installer scripts and artwork
+      - name: Install image tooling
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+
+      - name: Generate individual Steam artwork sizes and crops
+        run: python steamdeck/prepare_artwork.py
+
+      - name: Commit generated artwork to main
+        shell: bash
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add steamdeck/artwork/*.png
+          if git diff --cached --quiet; then
+            echo "Artwork is already up to date."
+          else
+            git commit -m "Generate individual Steam Deck artwork assets"
+            git push origin HEAD:main
+          fi
+
+      - name: Validate installer and artwork bundle
         shell: bash
         run: |
           set -Eeuo pipefail
           bash -n steamdeck/Install-CoinGuy-SteamOS.sh
           bash -n steamdeck/Uninstall-CoinGuy.sh
-          python3 - <<'PY'
-          import ast
+          python - <<'PY'
           from pathlib import Path
-          ast.parse(Path("steamdeck/steam_helper.py").read_text(encoding="utf-8"))
+          from PIL import Image
+          expected = {
+              "coin_guy_capsule.png": (600, 900),
+              "coin_guy_wide.png": (920, 430),
+              "coin_guy_hero.png": (3840, 1240),
+              "coin_guy_header.png": (920, 430),
+              "coin_guy_bigpicture.png": (1920, 1080),
+              "coin_guy_icon.png": (256, 256),
+              "coin_guy_logo.png": (1280, 720),
+          }
+          root = Path("steamdeck/artwork")
+          for name, size in expected.items():
+              with Image.open(root / name) as image:
+                  assert image.size == size, (name, image.size, size)
+          with Image.open(root / "coin_guy_logo.png") as image:
+              assert image.mode == "RGBA" and image.getchannel("A").getextrema()[0] == 0
           PY
-          for asset in \
-            coin_guy_capsule.png \
-            coin_guy_wide.png \
-            coin_guy_hero.png \
-            coin_guy_header.png \
-            coin_guy_bigpicture.png \
-            coin_guy_icon.png \
-            coin_guy_logo.png
-          do
-            test -s "steamdeck/artwork/$asset"
-          done
 
-      - name: Build installer archive and checksum
+      - name: Package clean installer archive
         shell: bash
         run: |
           set -Eeuo pipefail
-          mkdir -p "$RUNNER_TEMP/release"
+          PACKAGE="$RUNNER_TEMP/CoinGuy-SteamDeck-Installer"
+          RELEASE="$RUNNER_TEMP/release"
+          mkdir -p "$PACKAGE" "$RELEASE"
+          cp steamdeck/Install-CoinGuy-SteamOS.sh "$PACKAGE/"
+          cp steamdeck/Uninstall-CoinGuy.sh "$PACKAGE/"
+          cp steamdeck/steam_helper.py "$PACKAGE/"
+          cp steamdeck/README_RU.md "$PACKAGE/"
+          cp -a steamdeck/artwork "$PACKAGE/"
+          rm -rf "$PACKAGE/artwork/source"
+          cp steamdeck/prepare_artwork.py "$PACKAGE/"
           (
-            cd steamdeck
-            zip -qr "$RUNNER_TEMP/release/CoinGuy-SteamDeck-Installer.zip" .
+            cd "$PACKAGE"
+            zip -qr "$RELEASE/CoinGuy-SteamDeck-Installer.zip" .
           )
           (
-            cd "$RUNNER_TEMP/release"
+            cd "$RELEASE"
             sha256sum CoinGuy-SteamDeck-Installer.zip > CoinGuy-SteamDeck-Installer.zip.sha256
+            unzip -tq CoinGuy-SteamDeck-Installer.zip
           )
-          unzip -tq "$RUNNER_TEMP/release/CoinGuy-SteamDeck-Installer.zip"
 
-      - name: Publish GitHub Release
+      - name: Create or refresh GitHub Release automatically
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG_INPUT: ${{ inputs.tag_name }}
+          GH_TOKEN: \${{ github.token }}
         shell: bash
         run: |
           set -Eeuo pipefail
-          TAG_NAME="${TAG_INPUT:-$GITHUB_REF_NAME}"
-          if [[ ! "$TAG_NAME" =~ ^steamdeck-v[0-9][A-Za-z0-9._-]*$ ]]; then
-            echo "Invalid release tag: $TAG_NAME" >&2
-            exit 1
+          TAG_NAME="steamdeck-v1.0.0"
+          PUBLISH_SHA="$(git rev-parse HEAD)"
+          RELEASE_DIR="$RUNNER_TEMP/release"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" \
+              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip" \
+              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip.sha256" \
+              --clobber
+            gh release edit "$TAG_NAME" \
+              --title "Coin Guy — Steam Deck Edition 1.0.0" \
+              --notes "Unofficial Steam Deck / SteamOS installer. Includes separately cropped Steam library artwork, transparent logo, one-command installation files, and SHA-256 checksum. Game files are downloaded from the original author's release."
+          else
+            gh release create "$TAG_NAME" \
+              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip" \
+              "$RELEASE_DIR/CoinGuy-SteamDeck-Installer.zip.sha256" \
+              --title "Coin Guy — Steam Deck Edition 1.0.0" \
+              --notes "Unofficial Steam Deck / SteamOS installer. Includes separately cropped Steam library artwork, transparent logo, one-command installation files, and SHA-256 checksum. Game files are downloaded from the original author's release." \
+              --target "$PUBLISH_SHA"
           fi
-          gh release create "$TAG_NAME" \
-            "$RUNNER_TEMP/release/CoinGuy-SteamDeck-Installer.zip" \
-            "$RUNNER_TEMP/release/CoinGuy-SteamDeck-Installer.zip.sha256" \
-            --title "Coin Guy — Steam Deck Edition $TAG_NAME" \
-            --generate-notes \
-            --target "$GITHUB_SHA"
