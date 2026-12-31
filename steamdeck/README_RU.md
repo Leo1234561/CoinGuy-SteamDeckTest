@@ -8,14 +8,21 @@
 
 ## Если игра уже скачана, но не появилась в Steam
 
-Скачай актуальный `CoinGuy-SteamDeck-Installer.zip` из [последнего Release](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest), распакуй ZIP и в Konsole выполни из распакованной папки:
+Не скачивай игровую сборку повторно. В Desktop Mode открой Konsole и вставь команду:
 
 ```bash
-bash Repair-CoinGuy-Steam.sh "$HOME/Games/CoinGuy"
+(
+tmp="$(mktemp -d)" &&
+trap 'rm -rf "$tmp"' EXIT &&
+curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip -o "$tmp/CoinGuy-SteamDeck-Installer.zip" &&
+curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
+(cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) &&
+unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" &&
+bash "$tmp/installer/Repair-CoinGuy-Steam.sh" "$HOME/Games/CoinGuy"
+)
 ```
 
-Этот Repair-скрипт **не скачивает игру заново**. Он находит действующий Steam-профиль, безопасно закрывает Steam, повторно регистрирует Coin Guy, назначает Proton Experimental, обновляет artwork и запускает Steam. Если профиль не найден, открой Steam в Desktop Mode и войди в аккаунт.
-
+Она скачивает только ZIP установщика с правильным именем файла, проверяет SHA-256 и запускает Repair. При выборе показываются имена Steam-аккаунтов (PersonaName и AccountName) из `loginusers.vdf`, а не только номера.
 ## Что делает установщик
 
 - Скачивает оригинальный ZIP игры и проверяет SHA-256 и ZIP CRC.

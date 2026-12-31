@@ -19,18 +19,27 @@ bash Install-CoinGuy-SteamOS.sh
 )
 ```
 
-Команда не требует `sudo`. Установщик попросит подтвердить установку и при наличии нескольких Steam-профилей предложит выбрать нужный. Если Steam открыт, он предложит штатно закрыть его на время изменения библиотеки.
+Команда не требует `sudo`. Установщик попросит подтвердить установку и при наличии нескольких Steam-профилей покажет имена аккаунтов для выбора. Если Steam открыт, он предложит штатно закрыть его на время изменения библиотеки.
 
 ## Если игра скачалась, но не добавилась в Steam
 
-Не скачивай игру повторно. Скачай свежий installer ZIP из [последнего Release](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest), распакуй его и выполни из папки архива:
+Для восстановления **не нужно скачивать игровую сборку повторно**. В Desktop Mode открой Konsole и вставь эту команду целиком:
 
 ```bash
-bash Repair-CoinGuy-Steam.sh "$HOME/Games/CoinGuy"
+(
+tmp="$(mktemp -d)" &&
+trap 'rm -rf "$tmp"' EXIT &&
+curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip -o "$tmp/CoinGuy-SteamDeck-Installer.zip" &&
+curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
+(cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) &&
+unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" &&
+bash "$tmp/installer/Repair-CoinGuy-Steam.sh" "$HOME/Games/CoinGuy"
+)
 ```
 
-Скрипт находит профиль Steam, повторно создаёт ярлык Coin Guy, задаёт Proton Experimental, устанавливает оформление и запускает Steam. Для диагностики сохрани вывод Konsole, если Steam-профиль не найден или регистрация завершится ошибкой.
+Архив установщика и файл SHA-256 скачиваются под одинаковыми с их содержимым именами. После проверки Repair-скрипт повторно добавляет ярлык, настраивает Proton Experimental, ставит оформление и запускает Steam.
 
+При выборе профиля показываются PersonaName и имя аккаунта Steam из `config/loginusers.vdf`, а не только номер и путь. Если Steam не сохранил имя в этом файле, будет показан Steam ID с пояснением.
 ## Скачать вручную
 
 Открой [последний GitHub Release](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest) и скачай:

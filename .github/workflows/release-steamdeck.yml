@@ -98,10 +98,23 @@ jobs:
           """, encoding="utf-8"
               )
               (cfg / "shortcuts.vdf").write_bytes(b"")
+              (config_dir / "loginusers.vdf").write_text(
+                  """ "users"
+          {
+            "76561198000000000"
+            {
+              "AccountName" "deckuser"
+              "PersonaName" "Deck Player"
+            }
+          }
+          """, encoding="utf-8"
+              )
               for name in required:
                   (artwork / name).write_bytes(b"test image")
 
               command = [sys.executable, str(helper)]
+              label = subprocess.check_output(command + ["profile-label", str(root), str(cfg)], text=True).strip()
+              assert label == "Deck Player (@deckuser) — Steam ID 76561198000000000", label
               subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True)
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
               vdf = (config_dir / "config.vdf").read_text(encoding="utf-8")

@@ -212,10 +212,43 @@ def remove_artwork(manifest):
             shutil.copy2(backup_path, original)
             backup_path.unlink()
 
+
+def profile_label(steam_root, cfg):
+    """Return a readable Steam profile name from config/loginusers.vdf."""
+    steam_root = Path(steam_root).expanduser().resolve()
+    cfg = Path(cfg).expanduser().resolve()
+    steam_id = cfg.parent.name
+    loginusers = steam_root / "config" / "loginusers.vdf"
+    if loginusers.is_file():
+        text = loginusers.read_text(encoding="utf-8-sig", errors="replace")
+        users = find_block(text, "users")
+        if users:
+            user = find_block(text, steam_id, users[1] + 1, users[2])
+            if user:
+                section = text[user[1]:user[2] + 1]
+                def value(name):
+                    match = re.search(r'"' + re.escape(name) + r'"\s*"([^"]*)"', section)
+                    return match.group(1) if match else ""
+                persona = value("PersonaName")
+                account = value("AccountName")
+                if persona and account and persona.casefold() != account.casefold():
+                    return f"{persona} (@{account}) — Steam ID {steam_id}"
+                if persona:
+                    return f"{persona} — Steam ID {steam_id}"
+                if account:
+                    return f"@{account} — Steam ID {steam_id}"
+    return f"Steam ID {steam_id} (имя не найдено в loginusers.vdf)"
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> <artwork-dir> [steam-root] | remove <steam-user-config> <game-dir> [steam-root]")
     mode = sys.argv[1]
+    if mode == "profile-label":
+        if len(sys.argv) != 4:
+            raise SystemExit("usage: steam_helper.py profile-label <steam-root> <steam-user-config>")
+        print(profile_label(sys.argv[2], sys.argv[3]))
+        return
     if mode == "add" and len(sys.argv) not in (5, 6):
         raise SystemExit("usage: steam_helper.py add <steam-user-config> <game-dir> <artwork-dir> [steam-root]")
     if mode == "remove" and len(sys.argv) not in (4, 5):

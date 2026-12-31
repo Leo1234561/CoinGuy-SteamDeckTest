@@ -25,7 +25,6 @@ read -r -p "Продолжить удаление? [y/N]: " answer
 [[ "$answer" =~ ^[YyДд]$ ]] || exit 0
 
 STEAM_ROOT=""
-STEAM_ROOT=""
 for candidate in "${COINGUY_STEAM_ROOT:-}" "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
   [[ -n "$candidate" && -d "$candidate" ]] || continue
   resolved="$(readlink -f -- "$candidate" 2>/dev/null || true)"
@@ -42,15 +41,22 @@ except Exception: print('')
 PY
 )"
 if [[ -z "$USER_CONFIG" || ! -d "$USER_CONFIG" ]]; then
-  mapfile -t PROFILES < <(find "$STEAM_ROOT/userdata" -mindepth 2 -maxdepth 2 -type d -name config -print | sort)
+  mapfile -t PROFILES < <(find -L "$STEAM_ROOT/userdata" -mindepth 2 -maxdepth 3 -type d -name config -print | sort)
   (("${#PROFILES[@]}")) || fail "Не найдены профили Steam; файлы игры не удалены."
-  if (("${#PROFILES[@]}" == 1)); then USER_CONFIG="${PROFILES[0]}"; else
-    for i in "${!PROFILES[@]}"; do printf '  %d) %s\n' "$((i+1))" "${PROFILES[$i]}"; done
-    read -r -p "Номер профиля [1]: " pick; pick="${pick:-1}"
-    [[ "$pick" =~ ^[0-9]+$ ]] && ((pick>=1 && pick<=${#PROFILES[@]})) || fail "Неверный профиль; файлы игры не удалены."
-    USER_CONFIG="${PROFILES[$((pick-1))]}"
-  fi
+  if (("${#PROFILES[@]}" == 1)); then
+  USER_CONFIG="${PROFILES[0]}"
+else
+  say "Найдено несколько Steam-аккаунтов. Выбери свой:"
+  for i in "${!PROFILES[@]}"; do
+    label="$(python3 "$HELPER" profile-label "$STEAM_ROOT" "${PROFILES[$i]}")"
+    printf '  %d) %s\n' "$((i+1))" "$label"
+  done
+  read -r -p "Номер аккаунта [1]: " pick
+  pick="${pick:-1}"
+  [[ "$pick" =~ ^[0-9]+$ ]] && ((pick>=1 && pick<=${#PROFILES[@]})) || fail "Неверный номер профиля."
+  USER_CONFIG="${PROFILES[$((pick-1))]}"
 fi
+say "Выбран аккаунт: $(python3 "$HELPER" profile-label "$STEAM_ROOT" "$USER_CONFIG")"
 if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamwebhelper >/dev/null 2>&1; then
   read -r -p "Steam запущен. Закрыть штатно? [Y/n]: " close
   [[ "$close" =~ ^[NnНн]$ ]] && fail "Закрой Steam и повтори удаление."

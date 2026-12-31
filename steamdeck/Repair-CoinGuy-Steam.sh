@@ -55,13 +55,17 @@ done
 if (("${#PROFILES[@]}" == 1)); then
   USER_CONFIG="${PROFILES[0]}"
 else
-  say "Выбери Steam-профиль:"
-  for i in "${!PROFILES[@]}"; do printf '  %d) %s\n' "$((i+1))" "${PROFILES[$i]}"; done
-  read -r -p "Номер [1]: " pick
+  say "Найдено несколько Steam-аккаунтов. Выбери свой:"
+  for i in "${!PROFILES[@]}"; do
+    label="$(python3 "$HELPER" profile-label "$STEAM_ROOT" "${PROFILES[$i]}")"
+    printf '  %d) %s\n' "$((i+1))" "$label"
+  done
+  read -r -p "Номер аккаунта [1]: " pick
   pick="${pick:-1}"
-  [[ "$pick" =~ ^[0-9]+$ ]] && ((pick>=1 && pick<=${#PROFILES[@]})) || fail "Неверный профиль."
+  [[ "$pick" =~ ^[0-9]+$ ]] && ((pick>=1 && pick<=${#PROFILES[@]})) || fail "Неверный номер профиля."
   USER_CONFIG="${PROFILES[$((pick-1))]}"
 fi
+say "Выбран аккаунт: $(python3 "$HELPER" profile-label "$STEAM_ROOT" "$USER_CONFIG")"
 
 if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamwebhelper >/dev/null 2>&1; then
   read -r -p "Steam запущен. Закрыть его штатно перед восстановлением ярлыка? [Y/n]: " close
