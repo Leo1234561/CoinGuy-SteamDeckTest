@@ -225,6 +225,53 @@ jobs:
                   assert (cfg / "shortcuts.vdf").read_bytes().count(b"AppName") == 1
                   assert "proton_experimental" in (steam_root / "config" / "config.vdf").read_text()
                   print(f"Repair integration test passed for {layout} game directory.")
+
+          # If the game executable is absent, Repair must launch the full installer.
+          import shutil
+          with tempfile.TemporaryDirectory(prefix="coinguy-repair-missing-") as temp:
+              temp = Path(temp)
+              home = temp / "home"
+              bundle = temp / "bundle"
+              (bundle / "artwork").mkdir(parents=True)
+              home.mkdir()
+              shutil.copy2(repair, bundle / "Repair-CoinGuy-Steam.sh")
+              (bundle / "steam_helper.py").write_text("# test helper\n", encoding="utf-8")
+              (bundle / "Install-CoinGuy-SteamOS.sh").write_text(
+                  "#!/usr/bin/env bash\nprintf '%s' \"$COINGUY_INSTALL_DIR\" > \"$HOME/install-invoked\"\n",
+                  encoding="utf-8",
+              )
+              env = dict(os.environ, HOME=str(home), USER="deck")
+              master, slave = pty.openpty()
+              process = subprocess.Popen(
+                  ["bash", str(bundle / "Repair-CoinGuy-Steam.sh")],
+                  stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True
+              )
+              os.close(slave)
+              output = bytearray()
+              deadline = time.monotonic() + 30
+              while process.poll() is None and time.monotonic() < deadline:
+                  ready, _, _ = select.select([master], [], [], 1)
+                  if ready:
+                      try:
+                          output.extend(os.read(master, 8192))
+                      except OSError:
+                          break
+              if process.poll() is None:
+                  process.kill()
+                  raise RuntimeError("Repair missing-game fallback timed out")
+              code = process.wait()
+              try:
+                  while True:
+                      output.extend(os.read(master, 8192))
+              except OSError:
+                  pass
+              os.close(master)
+              if code:
+                  raise RuntimeError("Repair missing-game fallback failed: " + output.decode(errors="replace"))
+              invoked = home / "install-invoked"
+              assert invoked.is_file(), "Repair did not launch the installer when no executable existed"
+              assert invoked.read_text(encoding="utf-8") == str(home / "Games" / "CoinGuy")
+              print("Repair missing-game fallback integration test passed.")
           PY
           python - <<'PY'
           from pathlib import Path
