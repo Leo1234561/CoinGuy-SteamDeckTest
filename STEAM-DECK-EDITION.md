@@ -33,11 +33,11 @@ curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/dow
 curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
 (cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) &&
 unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" &&
-bash "$tmp/installer/Repair-CoinGuy-Steam.sh" "$HOME/Games/CoinGuy"
+bash "$tmp/installer/Repair-CoinGuy-Steam.sh"
 )
 ```
 
-Архив установщика и файл SHA-256 скачиваются под одинаковыми с их содержимым именами. После проверки Repair-скрипт повторно добавляет ярлык, настраивает Proton Experimental, ставит оформление и запускает Steam.
+Архив установщика и файл SHA-256 скачиваются под одинаковыми с их содержимым именами. После проверки Repair-скрипт автоматически ищет Coin Guy в домашней папке, стандартных каталогах Games и на подключённых SD-картах (/run/media, /media, /mnt), затем повторно добавляет ярлык, настраивает Proton Experimental, ставит оформление и запускает Steam. Путь вручную указывать не нужно. Если найдено несколько копий, скрипт попросит выбрать нужную.
 
 При выборе профиля показываются PersonaName и имя аккаунта Steam из `config/loginusers.vdf`, а не только номер и путь. Если Steam не сохранил имя в этом файле, будет показан Steam ID с пояснением.
 ## Скачать вручную
