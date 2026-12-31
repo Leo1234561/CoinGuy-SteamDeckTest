@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-#!/usr/bin/env python3
 """Manage Coin Guy's non-Steam shortcut on SteamOS."""
 import sys, os, re, json, struct, zlib, shutil, datetime
 from pathlib import Path
@@ -236,6 +235,12 @@ def main():
 
     if mode == "add":
         artwork_dir = Path(sys.argv[4]).expanduser().resolve()
+        if not config.is_file():
+            raise FileNotFoundError(f"Steam config.vdf not found: {config}")
+        backup(cfg / "shortcuts.vdf")
+        backup(config)
+        appid = add_shortcut(cfg, game_dir)
+        set_proton(config, appid, False)
         art_files, art_backups = install_artwork(cfg, appid, artwork_dir)
         manifest_path.write_text(json.dumps({
             "appid": appid,
