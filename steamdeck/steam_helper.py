@@ -277,6 +277,7 @@ def main():
         appid = add_shortcut(cfg, game_dir)
         set_proton(config, appid, False)
         art_files, art_backups = install_artwork(cfg, appid, artwork_dir)
+        manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps({
             "appid": appid,
             "game_dir": str(game_dir),
