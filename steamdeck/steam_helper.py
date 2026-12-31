@@ -226,7 +226,7 @@ def remove_artwork(manifest):
 
 
 def profile_label(steam_root, cfg):
-    """Return a readable Steam profile name from config/loginusers.vdf."""
+    """Resolve both legacy 32-bit userdata IDs and SteamID64 profile keys."""
     steam_root = Path(steam_root).expanduser().resolve()
     cfg = Path(cfg).expanduser().resolve()
     steam_id = cfg.parent.name
@@ -235,22 +235,31 @@ def profile_label(steam_root, cfg):
         text = loginusers.read_text(encoding="utf-8-sig", errors="replace")
         users = find_block(text, "users")
         if users:
-            user = find_block(text, steam_id, users[1] + 1, users[2])
-            if user:
+            candidates = [steam_id]
+            # userdata directory names are often legacy 32-bit AccountIDs,
+            # while loginusers.vdf is keyed by the corresponding SteamID64.
+            if steam_id.isdigit():
+                account_id = int(steam_id)
+                if 0 <= account_id <= 0xffffffff:
+                    candidates.append(str(76561197960265728 + account_id))
+            for profile_key in candidates:
+                user = find_block(text, profile_key, users[1] + 1, users[2])
+                if not user:
+                    continue
                 section = text[user[1]:user[2] + 1]
                 def value(name):
-                    match = re.search(r'"' + re.escape(name) + r'"\s*"([^"]*)"', section)
+                    match = re.search(r'"' + re.escape(name) + r'"\\s*"([^"]*)"', section)
                     return match.group(1) if match else ""
                 persona = value("PersonaName")
                 account = value("AccountName")
+                shown_id = profile_key
                 if persona and account and persona.casefold() != account.casefold():
-                    return f"{persona} (@{account}) — Steam ID {steam_id}"
+                    return f"{persona} (@{account}) — Steam ID {shown_id}"
                 if persona:
-                    return f"{persona} — Steam ID {steam_id}"
+                    return f"{persona} — Steam ID {shown_id}"
                 if account:
-                    return f"@{account} — Steam ID {steam_id}"
+                    return f"@{account} — Steam ID {shown_id}"
     return f"Steam ID {steam_id} (имя не найдено в loginusers.vdf)"
-
 
 def main():
     if len(sys.argv) < 2:
