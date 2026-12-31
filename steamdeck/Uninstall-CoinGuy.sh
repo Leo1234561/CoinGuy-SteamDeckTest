@@ -20,7 +20,7 @@ fi
 command -v python3 >/dev/null 2>&1 || fail "Не найден python3."
 [[ -f "$MARKER" && -f "$HELPER" && -f "$GAME_DIR/Coin Guy - A Flarewake Story.exe" ]] || fail "Не найдена отметка установки Coin Guy; отмена для защиты файлов."
 [[ "$ROOT" != "/" && "$ROOT" != "$HOME" && "$ROOT" != "$HOME/Games" ]] || fail "Небезопасный путь установки."
-say "Будет удалена Coin Guy, её ярлык Steam и только её Proton mapping. Другие игры, сохранения и Proton prefix останутся."
+say "Будет удалена Coin Guy, её ярлык Steam, её обложки и только её Proton mapping. Ранее существовавшие обложки будут восстановлены; другие игры, сохранения и Proton prefix останутся."
 read -r -p "Продолжить удаление? [y/N]: " answer
 [[ "$answer" =~ ^[YyДд]$ ]] || exit 0
 
@@ -60,6 +60,6 @@ fi
 say "Удаляю Coin Guy из библиотеки Steam и снимаю её Proton mapping…"
 python3 "$HELPER" remove "$USER_CONFIG" "$GAME_DIR" || fail "Не удалось безопасно удалить запись Steam; игровые файлы оставлены."
 say "Удаляю установленные файлы Coin Guy…"
-rm -rf -- "$GAME_DIR" "$ROOT/SteamTools" "$ROOT/Uninstall-CoinGuy.sh" "$ROOT/.coin-guy-install.json" "$ROOT/.coinguy-install-marker" "$ROOT/README-STEAMOS.txt"
+rm -rf -- "$GAME_DIR" "$ROOT/SteamTools" "$ROOT/SteamArtwork" "$ROOT/Uninstall-CoinGuy.sh" "$ROOT/.coin-guy-install.json" "$ROOT/.coinguy-install-marker" "$ROOT/README-STEAMOS.txt"
 rmdir -- "$ROOT" 2>/dev/null || true
 say "Готово. Другие ярлыки Steam, игры, сохранения и Proton prefix не затронуты."
