@@ -125,6 +125,9 @@ jobs:
               assert shortcuts.count(b"AppName") == 1, "Shortcut did not get added exactly once"
               assert "proton_experimental" in vdf, "Proton Experimental mapping is missing"
 
+              # Steam variants may leave harmless zero padding after the binary VDF root.
+              with (cfg / "shortcuts.vdf").open("ab") as stream:
+                  stream.write(bytes(2))
               subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True, env=env)
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
               assert shortcuts.count(b"AppName") == 1, "A second run created a duplicate shortcut"
