@@ -125,15 +125,19 @@ jobs:
               assert shortcuts.count(b"AppName") == 1, "Shortcut did not get added exactly once"
               assert "proton_experimental" in vdf, "Proton Experimental mapping is missing"
 
-              # Steam variants may leave harmless zero padding after the binary VDF root.
+              # Preserve opaque non-zero metadata appended after the binary VDF root.
+              private_tail = b"\\x7fSteamPrivateData\\x00"
               with (cfg / "shortcuts.vdf").open("ab") as stream:
-                  stream.write(bytes(2))
+                  stream.write(private_tail)
               subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True, env=env)
               shortcuts = (cfg / "shortcuts.vdf").read_bytes()
               assert shortcuts.count(b"AppName") == 1, "A second run created a duplicate shortcut"
+              assert shortcuts.endswith(private_tail), "Opaque trailing Steam data was not preserved"
 
               subprocess.run(command + ["remove", str(cfg), str(game), str(root)], check=True, env=env)
-              assert b"Coin Guy" not in (cfg / "shortcuts.vdf").read_bytes(), "Shortcut was not removed"
+              removed_shortcuts = (cfg / "shortcuts.vdf").read_bytes()
+              assert b"Coin Guy" not in removed_shortcuts, "Shortcut was not removed"
+              assert removed_shortcuts.endswith(private_tail), "Trailing Steam data was lost during removal"
               assert "proton_experimental" not in (config_dir / "config.vdf").read_text(encoding="utf-8"), "Proton mapping was not removed"
           print("Steam helper integration test passed.")
           PY
