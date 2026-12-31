@@ -147,6 +147,109 @@ jobs:
           print("Steam helper integration test passed.")
           PY
           python - <<'PY'
+          import os
+          import pty
+          import select
+          import shutil
+          import subprocess
+          import tempfile
+          import time
+          from pathlib import Path
+
+          repo = Path.cwd()
+          helper = repo / "steamdeck" / "steam_helper.py"
+          uninstaller = repo / "steamdeck" / "Uninstall-CoinGuy.sh"
+          with tempfile.TemporaryDirectory(prefix="coinguy-uninstall-") as temp:
+              temp = Path(temp)
+              home = temp / "home"
+              install_root = home / "Games" / "CoinGuy"
+              game_dir = install_root / "CoinGuy-v1.0.0"
+              steam_root = temp / "Steam"
+              cfg = steam_root / "userdata" / "76561198000000000" / "config"
+              config_dir = steam_root / "config"
+              game_dir.mkdir(parents=True)
+              (install_root / "SteamTools").mkdir(parents=True)
+              cfg.mkdir(parents=True)
+              config_dir.mkdir(parents=True)
+              home.mkdir(parents=True, exist_ok=True)
+              (game_dir / "Coin Guy - A Flarewake Story.exe").write_bytes(b"test exe")
+              (config_dir / "config.vdf").write_text(
+                  """ "InstallConfigStore"
+          {
+            "Software"
+            {
+              "Valve"
+              {
+                "Steam"
+                {
+                  "Language" "english"
+                }
+              }
+            }
+          }
+          """, encoding="utf-8"
+              )
+              (config_dir / "loginusers.vdf").write_text(
+                  """ "users"
+          {
+            "76561198000000000"
+            {
+              "AccountName" "deckuser"
+              "PersonaName" "Deck Player"
+            }
+          }
+          """, encoding="utf-8"
+              )
+              (cfg / "shortcuts.vdf").write_bytes(b"")
+              (install_root / "SteamTools" / "steam_helper.py").write_bytes(helper.read_bytes())
+              shutil.copy2(uninstaller, install_root / "Uninstall-CoinGuy.sh")
+              (install_root / ".coinguy-install-marker").write_text("Coin Guy marker\n", encoding="utf-8")
+              env = dict(os.environ, HOME=str(home), COINGUY_MANIFEST_ROOT=str(install_root))
+              subprocess.run(
+                  [os.sys.executable, str(helper), "add", str(cfg), str(game_dir), str(install_root / "none"), str(steam_root)],
+                  check=True, env=env
+              )
+              env["COINGUY_STEAM_ROOT"] = str(steam_root)
+              master, slave = pty.openpty()
+              process = subprocess.Popen(
+                  ["bash", str(install_root / "Uninstall-CoinGuy.sh")],
+                  stdin=slave, stdout=slave, stderr=slave, env=env, close_fds=True
+              )
+              os.close(slave)
+              output = bytearray()
+              deadline = time.monotonic() + 30
+              sent = False
+              while process.poll() is None and time.monotonic() < deadline:
+                  ready, _, _ = select.select([master], [], [], 1)
+                  if ready:
+                      try:
+                          chunk = os.read(master, 8192)
+                          output.extend(chunk)
+                          if not sent and "Продолжить удаление?".encode() in output:
+                              os.write(master, b"y\n")
+                              sent = True
+                      except OSError:
+                          break
+              if process.poll() is None:
+                  process.kill()
+                  raise RuntimeError("Uninstaller integration test timed out: " + output.decode(errors="replace"))
+              code = process.wait()
+              try:
+                  while True:
+                      output.extend(os.read(master, 8192))
+              except OSError:
+                  pass
+              os.close(master)
+              if code:
+                  raise RuntimeError("Uninstaller integration test failed: " + output.decode(errors="replace"))
+              assert sent, "Uninstaller did not reach its confirmation prompt"
+              assert not install_root.exists(), "Uninstaller left its install directory behind"
+              shortcuts = (cfg / "shortcuts.vdf").read_bytes()
+              assert b"Coin Guy" not in shortcuts, "Uninstaller left the Steam shortcut"
+              assert "proton_experimental" not in (config_dir / "config.vdf").read_text(encoding="utf-8"), "Uninstaller left Proton mapping"
+              print("Uninstaller end-to-end integration test passed.")
+          PY
+          python - <<'PY'
           import json
           import os
           import pty
