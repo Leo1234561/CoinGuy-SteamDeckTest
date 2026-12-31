@@ -25,8 +25,13 @@ read -r -p "Продолжить удаление? [y/N]: " answer
 [[ "$answer" =~ ^[YyДд]$ ]] || exit 0
 
 STEAM_ROOT=""
-for candidate in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
-  if [[ -d "$candidate/userdata" ]]; then STEAM_ROOT="$(readlink -f "$candidate")"; break; fi
+STEAM_ROOT=""
+for candidate in "${COINGUY_STEAM_ROOT:-}" "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.steam/root" "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam"; do
+  [[ -n "$candidate" && -d "$candidate" ]] || continue
+  resolved="$(readlink -f -- "$candidate" 2>/dev/null || true)"
+  [[ -n "$resolved" && -d "$resolved/userdata" ]] || continue
+  mapfile -t found_profiles < <(find -L "$resolved/userdata" -mindepth 2 -maxdepth 3 -type d -name config -print 2>/dev/null | sort -u)
+  if (("${#found_profiles[@]}" > 0)); then STEAM_ROOT="$resolved"; break; fi
 done
 [[ -n "$STEAM_ROOT" ]] || fail "Steam не найден; файлы игры не удалены."
 MANIFEST="$ROOT/.coin-guy-install.json"
@@ -58,8 +63,8 @@ if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || pgrep -u "$(id -u)" -f steamw
   pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 && fail "Steam ещё работает; файлы не удалены."
 fi
 say "Удаляю Coin Guy из библиотеки Steam и снимаю её Proton mapping…"
-python3 "$HELPER" remove "$USER_CONFIG" "$GAME_DIR" || fail "Не удалось безопасно удалить запись Steam; игровые файлы оставлены."
+python3 "$HELPER" remove "$USER_CONFIG" "$GAME_DIR" "$STEAM_ROOT" || fail "Не удалось безопасно удалить запись Steam; игровые файлы оставлены."
 say "Удаляю установленные файлы Coin Guy…"
-rm -rf -- "$GAME_DIR" "$ROOT/SteamTools" "$ROOT/SteamArtwork" "$ROOT/Uninstall-CoinGuy.sh" "$ROOT/.coin-guy-install.json" "$ROOT/.coinguy-install-marker" "$ROOT/README-STEAMOS.txt"
+rm -rf -- "$GAME_DIR" "$ROOT/SteamTools" "$ROOT/SteamArtwork" "$ROOT/Uninstall-CoinGuy.sh" "$ROOT/Repair-CoinGuy-Steam.sh" "$ROOT/.coin-guy-install.json" "$ROOT/.coinguy-install-marker" "$ROOT/README-STEAMOS.txt"
 rmdir -- "$ROOT" 2>/dev/null || true
 say "Готово. Другие ярлыки Steam, игры, сохранения и Proton prefix не затронуты."

@@ -55,6 +55,7 @@ jobs:
           set -Eeuo pipefail
           bash -n steamdeck/Install-CoinGuy-SteamOS.sh
           bash -n steamdeck/Uninstall-CoinGuy.sh
+          bash -n steamdeck/Repair-CoinGuy-Steam.sh
           python - <<'PY'
           from pathlib import Path
           from PIL import Image
@@ -84,6 +85,7 @@ jobs:
           mkdir -p "$PACKAGE" "$RELEASE"
           cp steamdeck/Install-CoinGuy-SteamOS.sh "$PACKAGE/"
           cp steamdeck/Uninstall-CoinGuy.sh "$PACKAGE/"
+          cp steamdeck/Repair-CoinGuy-Steam.sh "$PACKAGE/"
           cp steamdeck/steam_helper.py "$PACKAGE/"
           cp steamdeck/README_RU.md "$PACKAGE/"
           cp -a steamdeck/artwork "$PACKAGE/"

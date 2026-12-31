@@ -21,6 +21,16 @@ bash Install-CoinGuy-SteamOS.sh
 
 Команда не требует `sudo`. Установщик попросит подтвердить установку и при наличии нескольких Steam-профилей предложит выбрать нужный. Если Steam открыт, он предложит штатно закрыть его на время изменения библиотеки.
 
+## Если игра скачалась, но не добавилась в Steam
+
+Не скачивай игру повторно. Скачай свежий installer ZIP из [последнего Release](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest), распакуй его и выполни из папки архива:
+
+```bash
+bash Repair-CoinGuy-Steam.sh "$HOME/Games/CoinGuy"
+```
+
+Скрипт находит профиль Steam, повторно создаёт ярлык Coin Guy, задаёт Proton Experimental, устанавливает оформление и запускает Steam. Для диагностики сохрани вывод Konsole, если Steam-профиль не найден или регистрация завершится ошибкой.
+
 ## Скачать вручную
 
 Открой [последний GitHub Release](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest) и скачай:
@@ -38,7 +48,7 @@ bash Install-CoinGuy-SteamOS.sh
 - Выбирает Proton Experimental.
 - Устанавливает отдельные capsule, wide, hero, header, Big Picture и icon-изображения, а также прозрачный логотип.
 - Создаёт резервные копии конфигурации Steam и ранее существовавших обложек.
-- Устанавливает скрипт деинсталляции.
+- Устанавливает скрипт восстановления ярлыка Steam и деинсталлятор.
 
 ## Удаление
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+#!/usr/bin/env python3
 """Manage Coin Guy's non-Steam shortcut on SteamOS."""
 import sys, os, re, json, struct, zlib, shutil, datetime
 from pathlib import Path
@@ -257,3 +258,4 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"ERROR: {e}", file=sys.stderr)
         raise SystemExit(1)
+
