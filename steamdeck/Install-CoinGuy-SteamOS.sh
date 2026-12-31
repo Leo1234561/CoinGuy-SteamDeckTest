@@ -19,8 +19,8 @@ Coin Guy — установщик SteamOS / Steam Deck
 Папка по умолчанию: ~/Games/CoinGuy
 Изменить её можно через COINGUY_INSTALL_DIR.
 Скачивает ZIP из официального релиза, проверяет SHA-256 и ZIP CRC,
-добавляет Coin Guy в библиотеку как стороннюю игру и задаёт Proton Experimental.
-Не содержит игровых файлов или обложек, не захватывает экран и не использует sudo.
+добавляет Coin Guy в библиотеку как стороннюю игру, задаёт Proton Experimental и ставит обложки из папки artwork.
+Игровой ZIP загружается с официального релиза; экран не захватывается, sudo не используется.
 HELP
   exit 0
 fi
@@ -29,11 +29,15 @@ if [[ ! -t 0 ]]; then
   exec konsole --hold -e bash "$SELF" --terminal
 fi
 for c in curl unzip python3 sha256sum df pgrep; do need "$c"; done
+[[ -d "$SCRIPT_DIR/artwork" ]] || fail "Не найдена папка artwork рядом с установщиком."
+for asset in coin_guy_capsule.png coin_guy_wide.png coin_guy_hero.png coin_guy_header.png coin_guy_bigpicture.png coin_guy_icon.png coin_guy_logo.png; do
+  [[ -f "$SCRIPT_DIR/artwork/$asset" ]] || fail "Не найден файл оформления: artwork/$asset"
+done
 [[ "$DEST" != "/" && "$DEST" != "$HOME" && "$DEST" != "$HOME/Games" ]] || fail "Небезопасный путь установки: $DEST"
 
 say "Coin Guy — личная установка из официального релиза."
-say "Проверь LICENSE.txt автора: использование Steam/Proton и материалов в Steam может требовать отдельного письменного разрешения."
-read -r -p "Продолжить? [y/N]: " consent
+say "Автор письменно разрешил форк и упрощённую установку на Steam Deck без изменения оригинальных файлов (31.12.2026)."
+read -r -p "Продолжить личную установку? [y/N]: " consent
 [[ "$consent" =~ ^[YyДд]$ ]] || exit 0
 
 if [[ -e "$DEST" && ! -f "$DEST/.coinguy-install-marker" ]]; then
@@ -94,6 +98,8 @@ mkdir -p "$DEST/SteamTools"
 [[ ! -d "$GAME_DIR" ]] || rm -rf -- "$GAME_DIR"
 mv "$GAME_SOURCE" "$GAME_DIR"
 cp "$SCRIPT_DIR/steam_helper.py" "$DEST/SteamTools/steam_helper.py"
+rm -rf -- "$DEST/SteamArtwork"
+cp -a "$SCRIPT_DIR/artwork" "$DEST/SteamArtwork"
 cp "$SCRIPT_DIR/Uninstall-CoinGuy.sh" "$DEST/Uninstall-CoinGuy.sh"
 chmod +x "$DEST/Uninstall-CoinGuy.sh"
 printf 'Coin Guy SteamOS install marker\n' > "$DEST/.coinguy-install-marker"
@@ -104,15 +110,16 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 [[ ! -f "$SHORTCUTS" ]] || cp -a "$SHORTCUTS" "$SHORTCUTS.backup-coinguy-$STAMP"
 [[ ! -f "$CONFIG" ]] || cp -a "$CONFIG" "$CONFIG.backup-coinguy-$STAMP"
 say "[4/4] Добавляю стороннюю игру в библиотеку Steam и выбираю Proton Experimental…"
-python3 "$DEST/SteamTools/steam_helper.py" add "$STEAM_USER_CONFIG" "$GAME_DIR" - || fail "Не удалось обновить shortcuts.vdf/config.vdf. Резервные копии сохранены."
+python3 "$DEST/SteamTools/steam_helper.py" add "$STEAM_USER_CONFIG" "$GAME_DIR" "$DEST/SteamArtwork" || fail "Не удалось обновить shortcuts.vdf/config.vdf или установить обложки. Резервные копии сохранены."
 cat > "$DEST/README-STEAMOS.txt" <<EOF
 Coin Guy — SteamOS
 Установлена из официального релиза DarkmasEvgen/CoinGuy.
 В Steam добавлена сторонняя запись Coin Guy.
 Совместимость назначена на Proton Experimental.
 Удаление: запусти Uninstall-CoinGuy.sh через Konsole.
+Обложки Coin Guy установлены в Steam grid выбранного профиля.
 Сохранения и Proton prefix деинсталлятор оставляет.
-Обложки не включены: сначала получи письменное разрешение автора на использование материалов в Steam.
+Удаление обложек и восстановление прежних файлов выполняется автоматически.
 EOF
 say "Готово. Перезапусти Steam и найди Coin Guy в разделе сторонних игр."
 say "Папка: $DEST"
