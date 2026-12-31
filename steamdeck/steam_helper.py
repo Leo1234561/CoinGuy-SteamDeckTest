@@ -58,9 +58,19 @@ def load_shortcuts(path):
     # Steam may create a zero-byte shortcuts.vdf before the first non-Steam game.
     if not data: return []
     if data[0] != 0: raise ValueError("Unknown shortcuts.vdf format; no changes made")
+    # Steam may leave zero padding after the root object. It is not part
+    # of the KeyValues tree and is safe to ignore when reading.
     name, pos = cstr(data, 1)
+    if name.casefold() != "shortcuts":
+        raise ValueError(
+            f"Unsupported shortcuts.vdf root {name!r}; file left unchanged"
+        )
     fields, end = parse_obj(data, pos)
-    if name != "shortcuts" or end != len(data): raise ValueError("Unexpected shortcuts.vdf structure; no changes made")
+    trailing = data[end:]
+    if any(byte != 0 for byte in trailing):
+        raise ValueError(
+            "Unexpected non-zero data after shortcuts.vdf root; file left unchanged"
+        )
     return fields
 
 def save_shortcuts(path, fields):
