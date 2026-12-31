@@ -27,7 +27,7 @@ bash "$tmp/installer/Repair-CoinGuy-Steam.sh"
 
 - Скачивает оригинальный ZIP игры и проверяет SHA-256 и ZIP CRC.
 - Устанавливает игру в `~/Games/CoinGuy`.
-- Добавляет стороннюю игру в Steam, задаёт Proton Experimental и полноэкранный режим 1280×800 (16:10) через Gamescope.
+- Добавляет стороннюю игру в Steam и задаёт Proton Experimental; запуск использует стандартный механизм Steam без дополнительной Gamescope-обёртки.
 - Устанавливает отдельные capsule, wide, hero, header, Big Picture, icon и прозрачный logo artwork.
 - Сохраняет резервные копии Steam-конфигурации и старых обложек.
 - Устанавливает скрипты восстановления и удаления.
