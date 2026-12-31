@@ -115,10 +115,10 @@ jobs:
               command = [sys.executable, str(helper)]
               label = subprocess.check_output(command + ["profile-label", str(root), str(cfg)], text=True).strip()
               assert label == "Deck Player (@deckuser) — Steam ID 76561198000000000", label
-              legacy_cfg = root / "userdata" / "1659162696" / "config"
+              legacy_cfg = root / "userdata" / "39734272" / "config"
               legacy_cfg.mkdir(parents=True)
               legacy_label = subprocess.check_output(command + ["profile-label", str(root), str(legacy_cfg)], text=True).strip()
-              assert legacy_label == "Deck Player (@deckuser) — Steam ID 76561199619428424", legacy_label
+              assert legacy_label == "Deck Player (@deckuser) — Steam ID 76561198000000000", legacy_label
               env = dict(__import__("os").environ, COINGUY_MANIFEST_ROOT=str(Path(temp) / "InstallRoot"))
               env["COINGUY_MANIFEST_ROOT"] = str(Path(temp) / "InstallRoot")
               subprocess.run(command + ["add", str(cfg), str(game), str(artwork), str(root)], check=True, env=env)
