@@ -1,47 +1,47 @@
 # Coin Guy — SteamOS / Steam Deck
 
-Это форк **Leo1234561/CoinGuy-SteamDeckTest** с установщиком и деинсталлятором для Steam Deck.
+Это неофициальный персональный установщик для Steam Deck / SteamOS. Игровые файлы загружаются напрямую из официального релиза DarkmasEvgen; оригинальный репозиторий и файлы игры не меняются.
 
-## Разрешение автора
+## Установка одной командой из Konsole
 
-31 декабря 2026 года DarkmasEvgen письменно разрешил сделать форк Coin Guy с простой установкой на Steam Deck при условии, что оригинальные файлы автора не меняются. Переписка не публикуется в репозитории.
+Переключись в Desktop Mode, открой Konsole и используй команду со страницы [Steam Deck Edition](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/blob/main/STEAM-DECK-EDITION.md). Она скачивает последний installer Release, проверяет SHA-256, распаковывает его и запускает установку.
 
-Установщик скачивает ZIP напрямую из официального релиза, проверяет SHA-256 и ZIP CRC, а затем устанавливает игру локально. Оригинальный репозиторий и файлы игры не изменяются.
+## Установка из уже скачанного ZIP
 
-## Что делает установщик
-
-- распаковывает официальную Windows-сборку в `~/Games/CoinGuy`;
-- добавляет Coin Guy в библиотеку Steam как стороннюю игру;
-- задаёт Proton Experimental;
-- устанавливает библиотечное оформление из `artwork/`: вертикальную капсулу, широкую капсулу, Hero, Header, Big Picture, иконку и прозрачный логотип;
-- создаёт резервные копии `shortcuts.vdf`, `config.vdf` и ранее существовавших файлов обложек.
-
-Игровой архив скачивается с официального релиза и не хранится в этом репозитории. Установщик не захватывает экран, не использует `xhost` и не запрашивает `sudo`.
-
-## Установка
-
-1. Переключись в Desktop Mode.
-2. Открой ветку [steamdeck-installer](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/tree/steamdeck-installer).
-3. Нажми **Code → Download ZIP** и распакуй архив.
-4. Открой Konsole в каталоге `steamdeck`.
-5. Выполни:
+1. Распакуй `CoinGuy-SteamDeck-Installer.zip`.
+2. Открой Konsole в распакованной папке.
+3. Выполни:
 
    ```bash
    bash Install-CoinGuy-SteamOS.sh
    ```
 
-6. Подтверди установку. Если Steam запущен, разреши установщику штатно закрыть его для безопасного обновления библиотеки.
-7. После установки перезапусти Steam и найди Coin Guy в разделе сторонних игр.
+4. Подтверди установку; при необходимости выбери Steam-профиль.
+5. Перезапусти Steam и найди Coin Guy в библиотеке.
+
+## Что делает установщик
+
+- Скачивает оригинальный ZIP игры и проверяет SHA-256 и ZIP CRC.
+- Устанавливает игру в `~/Games/CoinGuy`.
+- Добавляет стороннюю игру в Steam и задаёт Proton Experimental.
+- Устанавливает отдельные library capsule, wide, hero, header, Big Picture, icon и прозрачный logo artwork.
+- Сохраняет резервные копии Steam-конфигурации и старых обложек.
+- Устанавливает деинсталлятор.
+
+Установщик не требует `sudo`. Steam должен быть установлен и хотя бы один раз запущен; требуется около 4.5 ГБ свободного места.
 
 ## Удаление
 
-Запусти `Uninstall-CoinGuy.sh` из папки `~/Games/CoinGuy` через Konsole. Деинсталлятор удалит игровые файлы, запись сторонней игры, Proton mapping и установленные обложки Steam. Ранее существовавшие файлы обложек будут восстановлены из резервных копий. Сохранения и Proton prefix остаются.
+В Konsole выполни:
 
-## Официальный источник игры
+```bash
+bash "$HOME/Games/CoinGuy/Uninstall-CoinGuy.sh"
+```
 
-- Репозиторий автора: https://github.com/DarkmasEvgen/CoinGuy
-- Релиз 1.0.0: https://github.com/DarkmasEvgen/CoinGuy/releases/tag/1.0.0
-- Архив: `CoinGuy-v1.0.0.zip`
-- SHA-256: `139f3bbd963871d1424396fa2d5cf0f1226c7eeefbf299170df6bf105824cb72`
+Игра и её запись/оформление удаляются, предыдущие обложки восстанавливаются. Сохранения и Proton prefix остаются.
 
-Форк предназначен для бесплатной личной установки на Steam Deck. Он не меняет исходный репозиторий автора и не создаёт Steam Store listing.
+## Источники
+
+- [Последний GitHub Release установщика](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest)
+- [Инструкция Steam Deck Edition](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/blob/main/STEAM-DECK-EDITION.md)
+- [Оригинальный релиз игры](https://github.com/DarkmasEvgen/CoinGuy/releases/latest)

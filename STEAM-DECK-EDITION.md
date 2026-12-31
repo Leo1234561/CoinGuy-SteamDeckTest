@@ -2,69 +2,71 @@
 
 Неофициальный персональный форк с установщиком для Steam Deck / SteamOS. Игровые файлы скачиваются из [официального релиза автора](https://github.com/DarkmasEvgen/CoinGuy/releases/latest); оригинальный репозиторий не изменяется.
 
-## Скачать и установить одной командой
+## Установка одной командой
 
-Переключись в **Desktop Mode**, открой Konsole и вставь эту команду. Она скачает последний опубликованный установщик из GitHub Releases, проверит SHA-256, распакует файлы и запустит установку:
+Переключись в **Desktop Mode**, открой Konsole и вставь команду целиком. Она скачает последний GitHub Release, проверит SHA-256, распакует установщик, запустит его и удалит временные файлы:
 
-\`\`\`bash
-tmp="$(mktemp -d)" && curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip -o "$tmp/CoinGuy-SteamDeck-Installer.zip" && curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" && (cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) && unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" && cd "$tmp/installer" && bash Install-CoinGuy-SteamOS.sh
-\`\`\`
+```bash
+(
+tmp="$(mktemp -d)" &&
+trap 'rm -rf "$tmp"' EXIT &&
+curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip -o "$tmp/CoinGuy-SteamDeck-Installer.zip" &&
+curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest/download/CoinGuy-SteamDeck-Installer.zip.sha256 -o "$tmp/CoinGuy-SteamDeck-Installer.zip.sha256" &&
+(cd "$tmp" && sha256sum -c CoinGuy-SteamDeck-Installer.zip.sha256) &&
+unzip -q "$tmp/CoinGuy-SteamDeck-Installer.zip" -d "$tmp/installer" &&
+cd "$tmp/installer" &&
+bash Install-CoinGuy-SteamOS.sh
+)
+```
 
-Команда запускает установщик без \`sudo\`. Установщик попросит подтвердить установку и при наличии нескольких Steam-профилей предложит выбрать нужный. Если Steam открыт, он предложит штатно закрыть его на время изменения библиотеки.
+Команда не требует `sudo`. Установщик попросит подтвердить установку и при наличии нескольких Steam-профилей предложит выбрать нужный. Если Steam открыт, он предложит штатно закрыть его на время изменения библиотеки.
 
-## Скачать архив вручную
+## Скачать вручную
 
 Открой [последний GitHub Release](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/releases/latest) и скачай:
-- \`CoinGuy-SteamDeck-Installer.zip\` — установщик, вспомогательный скрипт, деинсталлятор и готовые обложки.
-- \`CoinGuy-SteamDeck-Installer.zip.sha256\` — контрольная сумма архива.
+- `CoinGuy-SteamDeck-Installer.zip` — установщик, вспомогательный скрипт, деинсталлятор и готовые обложки.
+- `CoinGuy-SteamDeck-Installer.zip.sha256` — контрольная сумма архива.
+
+После распаковки архива открой Konsole в его папке и выполни `bash Install-CoinGuy-SteamOS.sh`.
 
 ## Что делает установщик
 
 - Загружает ZIP игры с [официального GitHub-релиза](https://github.com/DarkmasEvgen/CoinGuy/releases/latest).
 - Проверяет SHA-256 игрового архива и целостность ZIP перед установкой.
-- Устанавливает игру в \`~/Games/CoinGuy\` (можно изменить через \`COINGUY_INSTALL_DIR\`).
+- Устанавливает игру в `~/Games/CoinGuy` (можно изменить через `COINGUY_INSTALL_DIR`).
 - Добавляет игру в библиотеку Steam как стороннюю.
 - Выбирает Proton Experimental.
 - Устанавливает отдельные capsule, wide, hero, header, Big Picture и icon-изображения, а также прозрачный логотип.
 - Создаёт резервные копии конфигурации Steam и ранее существовавших обложек.
 - Устанавливает скрипт деинсталляции.
 
-## Пошаговая установка
-
-1. На Steam Deck нажми кнопку питания и выбери **Switch to Desktop**.
-2. Открой приложение **Konsole**.
-3. Вставь одну команду из первого раздела.
-4. Подтверди установку и, если требуется, выбери профиль Steam.
-5. После завершения перезапусти Steam и найди Coin Guy в библиотеке.
-
 ## Удаление
 
 Запусти через Konsole:
 
-\`\`\`bash
+```bash
 bash "$HOME/Games/CoinGuy/Uninstall-CoinGuy.sh"
-\`\`\`
+```
 
 Деинсталлятор удаляет установленную игру и оформление форка, восстанавливает прежние обложки из резервных копий. Сохранения и Proton prefix оставляет.
 
 ## Форматы оформления
 
-Готовые библиотечные изображения создаются отдельно из исходной DrawingScene:
 - Library Capsule — 600×900.
 - Wide capsule — 920×430.
-- Library Hero — 3840×1240, без наложенного логотипа.
+- Library Hero — 3840×1240, без отдельного логотипа поверх фонового изображения.
 - Library Header — 920×430.
 - Big Picture artwork — 1920×1080.
 - Icon — 256×256.
 - Logo — прозрачный PNG 1280×720.
+- Дополнительные store-кропы: Header 920×430, Small 462×174, Main 1232×706 и Vertical 748×896.
 
-Дополнительно собираются отдельные store-кропы: Header 920×430, Small 462×174, Main 1232×706 и Vertical 748×896. Это оформление для личной библиотеки/установки, не Steam Store listing и не официальный релиз автора.
+Размеры соответствуют библиотечным требованиям Steamworks для capsule, header, hero и logo; дополнительные store-варианты предназначены для самостоятельного использования. Это оформление для личной библиотеки, не Steam Store listing и не официальный релиз автора.
 
 ## Ограничения и безопасность
 
 - Нужен Desktop Mode, Steam должен быть установлен и хотя бы один раз запущен, свободное место — около 4.5 ГБ.
-- Установщик не требует \`sudo\`, не записывает ничего в оригинальный репозиторий и скачивает игру с официального источника.
-- Перед запуском можно проверить содержимое установщика и скриптов.
+- Установщик не требует `sudo`, не записывает ничего в оригинальный репозиторий и скачивает игру с официального источника.
 
 ## Ссылки
 
