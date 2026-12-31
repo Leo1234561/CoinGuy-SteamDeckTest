@@ -4,15 +4,7 @@
 
 ## Установка одной командой
 
-Переключись в **Desktop Mode**, открой Konsole и выполни:
-
-```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/Leo1234561/CoinGuy-SteamDeckTest/steamdeck-installer/steamdeck/Install-CoinGuy-SteamOS.sh)
-```
-
-> Примечание: установщик проверяет наличие папки `artwork` рядом с собой. Для запуска по прямой ссылке используйте загрузку полного архива форка командой ниже — так все необходимые файлы будут рядом.
-
-### Надёжный запуск из полного ZIP
+Переключись в **Desktop Mode**, открой Konsole и вставь команду. Она скачает полный ZIP форка (включая artwork и вспомогательные файлы), распакует во временную папку и запустит установщик:
 
 ```bash
 tmp="$(mktemp -d)" && curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTest/archive/refs/heads/steamdeck-installer.zip -o "$tmp/fork.zip" && unzip -q "$tmp/fork.zip" -d "$tmp" && cd "$tmp/CoinGuy-SteamDeckTest-steamdeck-installer/steamdeck" && bash Install-CoinGuy-SteamOS.sh
@@ -33,7 +25,7 @@ tmp="$(mktemp -d)" && curl -fL https://github.com/Leo1234561/CoinGuy-SteamDeckTe
 
 1. На Steam Deck нажми кнопку питания и выбери **Switch to Desktop**.
 2. Открой приложение **Konsole**.
-3. Выполни команду надёжного запуска из полного ZIP.
+3. Вставь команду из раздела «Установка одной командой».
 4. Подтверди установку и, если требуется, выбери профиль Steam.
 5. После завершения перезапусти Steam и найди Coin Guy в библиотеке.
 
@@ -61,4 +53,3 @@ bash "$HOME/Games/CoinGuy/Uninstall-CoinGuy.sh"
 - [Файлы установщика](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/tree/steamdeck-installer/steamdeck)
 - [Официальный релиз игры](https://github.com/DarkmasEvgen/CoinGuy/releases/latest)
 - [Pull Request #1](https://github.com/Leo1234561/CoinGuy-SteamDeckTest/pull/1)
-
